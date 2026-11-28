@@ -88,13 +88,13 @@ internal fun TopRatedByYearSelector(
         onExpandedChange?.invoke(value)
     }
     Box(
-        modifier = modifier
+        modifier = Modifier
             .testTag("top_rated_by_year_selector")
             .semantics { contentDescription = selectorDescription },
     ) {
         val shape = RoundedCornerShape(8.dp)
         Row(
-            modifier = Modifier
+            modifier = modifier
                 .testTag("top_rated_by_year_dropdown")
                 .background(Color.White.copy(alpha = if (isFocused) 0.18f else 0.1f), shape)
                 .then(if (isFocused) Modifier.border(2.dp, Color(0xFFFFCD3C), shape) else Modifier)

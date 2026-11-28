@@ -233,7 +233,12 @@ class CollectionDetailsViewModel @Inject constructor(
                 supportsSeries = supportsTab(catalog, CollectionTab.SERIES),
                 isLoadingMovies = true,
                 isLoadingSeries = true,
-                genreFilterable = ServiceGenreFilter.supports(catalog)
+                genreFilterable = ServiceGenreFilter.supports(catalog),
+                selectedMovieYear = Calendar.getInstance().get(Calendar.YEAR)
+                    .takeIf {
+                        catalog.sourceType == CatalogSourceType.PREINSTALLED &&
+                            supportsTab(catalog, CollectionTab.MOVIES)
+                    }
             )
 
             val primaryTab = when {
@@ -267,7 +272,8 @@ class CollectionDetailsViewModel @Inject constructor(
             isLoadingSeries = true,
             genreFilterable = true,
             movieGenreId = if (tab == CollectionTab.MOVIES) genreId else state.movieGenreId,
-            seriesGenreId = if (tab == CollectionTab.SERIES) genreId else state.seriesGenreId
+            seriesGenreId = if (tab == CollectionTab.SERIES) genreId else state.seriesGenreId,
+            selectedMovieYear = state.selectedMovieYear
         ).let { reset ->
             if (!otherLoaded) reset else when (other) {
                 CollectionTab.MOVIES -> reset.copy(
@@ -302,20 +308,34 @@ class CollectionDetailsViewModel @Inject constructor(
             error = null
         )
         loadJob = collectionScope.launch {
-            val items = collectionResultOrNull {
-                mediaRepository.getTopRatedMoviesForCollectionByYear(selectedYear = year, catalog = movieCatalog)
+            if (!loadRankedMovieYear(movieCatalog, year, generation)) {
+                _uiState.value = _uiState.value.copy(
+                    isLoadingMovies = false,
+                    error = COLLECTION_LOAD_FAILED_ERROR
+                )
             }
-            ensureCurrentLoad(generation)
-            _uiState.value = _uiState.value.copy(
-                movieItems = mergeEnrichedItems(items.orEmpty()),
-                isLoadingMovies = false,
-                error = if (items == null) COLLECTION_LOAD_FAILED_ERROR else null
-            )
-            preloadLogos(items.orEmpty().take(2))
             if (_uiState.value.supportsSeries && _uiState.value.isLoadingSeries) {
                 loadInitialTab(catalog, CollectionTab.SERIES, generation)
             }
         }
+    }
+
+    private suspend fun loadRankedMovieYear(catalog: CatalogConfig, year: Int, generation: Long): Boolean {
+        val items = collectionResultOrNull {
+            mediaRepository.getTopRatedMoviesForCollectionByYear(selectedYear = year, catalog = catalog)
+        }
+        ensureCurrentLoad(generation)
+        if (items == null) return false
+        _uiState.value = _uiState.value.copy(
+            movieItems = mergeEnrichedItems(items),
+            isLoadingMovies = false,
+            isLoadingMoreMovies = false,
+            hasMoreMovies = false,
+            loadedMovieOffset = items.size,
+            error = null
+        )
+        preloadLogos(items.take(2))
+        return true
     }
 
     /** Cancels every in-flight page, logo and detail request of the previous load. */
@@ -383,6 +403,12 @@ class CollectionDetailsViewModel @Inject constructor(
     }
 
     private suspend fun loadInitialTab(catalog: CatalogConfig, tab: CollectionTab, generation: Long) {
+        val selectedYear = _uiState.value.selectedMovieYear
+        if (tab == CollectionTab.MOVIES && selectedYear != null &&
+            catalog.sourceType == CatalogSourceType.PREINSTALLED
+        ) {
+            if (loadRankedMovieYear(catalogForTab(catalog, tab), selectedYear, generation)) return
+        }
         val requestScope = collectionScope
         val page = collectionResultOrNull {
             loadCollectionPage(catalog, tab, offset = 0, limit = FIRST_PAGE, onItemsAvailable = { items ->
@@ -1037,7 +1063,12 @@ private fun CollectionTabBar(
     val showGenres = !isSportsCollection && genreIds.isNotEmpty()
     // The grid moves focus between whole items, so Down from a tab would skip the genre row.
     val genreRowFocusRequester = remember { FocusRequester() }
-    val tabDown = genreRowFocusRequester.takeIf { showGenres }
+    val yearFocusRequester = remember { FocusRequester() }
+    val tabDown = when {
+        showGenres -> genreRowFocusRequester
+        showYearSelector -> yearFocusRequester
+        else -> null
+    }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Row(
         modifier = Modifier
@@ -1079,11 +1110,13 @@ private fun CollectionTabBar(
             isSeries = selectedTab == CollectionTab.SERIES,
             selectedGenreId = selectedGenreId,
             focusRequester = genreRowFocusRequester,
+            downFocusRequester = yearFocusRequester.takeIf { showYearSelector },
             onGenreSelected = onGenreSelected
         )
     }
     if (showYearSelector) {
         val currentYear = Calendar.getInstance().get(Calendar.YEAR)
+        var isYearFocused by remember { mutableStateOf(false) }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1096,8 +1129,11 @@ private fun CollectionTabBar(
             TopRatedByYearSelector(
                 selectedYear = selectedYear ?: currentYear,
                 currentYear = currentYear,
-                isFocused = false,
-                onYearSelected = onYearSelected
+                isFocused = isYearFocused,
+                onYearSelected = onYearSelected,
+                modifier = Modifier
+                    .focusRequester(yearFocusRequester)
+                    .onFocusChanged { isYearFocused = it.isFocused }
             )
         }
     }
@@ -1111,6 +1147,7 @@ private fun CollectionGenreRow(
     isSeries: Boolean,
     selectedGenreId: Int?,
     focusRequester: FocusRequester,
+    downFocusRequester: FocusRequester?,
     onGenreSelected: (Int?) -> Unit
 ) {
     // Null is the "All genres" chip.
@@ -1136,6 +1173,7 @@ private fun CollectionGenreRow(
                 isSelected = selectedGenreId == id,
                 // Down from the tabs lands on the genre that is applied.
                 focusRequester = focusRequester.takeIf { selectedGenreId == id },
+                downFocusRequester = downFocusRequester,
                 blockUp = false,
                 onClick = { onGenreSelected(id) }
             )

@@ -14,6 +14,20 @@ class CollectionPresentationTest {
         assertEquals(210, collectionGridLayout(1280, false, false).cardWidthDp)
     }
 
+    @Test fun `TV side by side grid fits four posters in its share of the screen`() {
+        for (screen in listOf(960, 1280, 1920)) {
+            val layout = collectionSideBySideLayout(screen)
+            assertEquals(4, layout.columns)
+            val gridWidth = (screen * COLLECTION_SIDE_GRID_FRACTION).toInt()
+            val used = COLLECTION_SIDE_GRID_START_DP + COLLECTION_SIDE_GRID_END_DP +
+                layout.columns * layout.cardWidthDp + (layout.columns - 1) * 12
+            assertTrue(used <= gridWidth)
+            assertTrue(gridWidth - used < layout.columns)
+        }
+        assertEquals(CollectionGridLayout(4, 106), collectionSideBySideLayout(960))
+        assertEquals(1, collectionSideBySideLayout(40).cardWidthDp)
+    }
+
     @Test fun `touch grids fill available width and tiny windows cannot overflow`() {
         assertEquals(CollectionGridLayout(3, 115), collectionGridLayout(411, true, true))
         assertEquals(CollectionGridLayout(2, 179), collectionGridLayout(411, true, false))

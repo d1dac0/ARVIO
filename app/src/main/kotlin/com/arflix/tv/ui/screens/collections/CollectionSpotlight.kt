@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -166,6 +169,23 @@ internal fun CollectionSpotlight(
                 compact = compact,
                 modifier = Modifier.fillMaxWidth(textWidth)
             )
+            CollectionPreviewDetails(catalog, item, providerLogoUrl, textWidth,
+                overviewMaxLines = if (isMobile && !compact) 3 else 2)
+        }
+    }
+}
+
+/** Facts line, rating and provider row, and overview of the previewed title. */
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+private fun CollectionPreviewDetails(
+    catalog: CatalogConfig?,
+    item: MediaItem?,
+    providerLogoUrl: String?,
+    textWidth: Float,
+    overviewMaxLines: Int
+) {
+    val context = LocalContext.current
             val facts = listOfNotNull(
                 item?.year?.takeIf(String::isNotBlank),
                 item?.duration?.takeIf(String::isNotBlank),
@@ -209,7 +229,66 @@ internal fun CollectionSpotlight(
             Text(item?.overview?.takeIf(String::isNotBlank) ?: catalog?.collectionDescription.orEmpty(),
                 modifier = Modifier.fillMaxWidth(textWidth).testTag("collection_spotlight_overview"),
                 color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp,
-                maxLines = if (isMobile && !compact) 3 else 2, overflow = TextOverflow.Ellipsis)
+                maxLines = overviewMaxLines, overflow = TextOverflow.Ellipsis)
+}
+
+/**
+ * TV preview beside the poster grid: the focused title's backdrop, then its poster, name,
+ * facts, rating and overview. Nothing in it takes focus.
+ */
+@Composable
+internal fun CollectionPreviewPanel(
+    catalog: CatalogConfig?,
+    item: MediaItem?,
+    providerLogoUrl: String?,
+    clearLogoUrl: String?,
+    modifier: Modifier = Modifier,
+    background: Color = appBackgroundDark()
+) {
+    val context = LocalContext.current
+    val backdrop = item?.backdrop?.takeIf(String::isNotBlank)
+        ?: catalog?.collectionHeroImageUrl?.takeIf(String::isNotBlank)
+    val backdropRequest = remember(backdrop, context) {
+        ImageRequest.Builder(context).data(backdrop).size(1280, 720).crossfade(160).build()
+    }
+    val poster = item?.image?.takeIf(String::isNotBlank)
+    val posterRequest = remember(poster, context) {
+        ImageRequest.Builder(context).data(poster).size(240, 360).crossfade(120).build()
+    }
+    Column(modifier.testTag("collection_spotlight")) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).testTag("collection_backdrop")) {
+            if (backdrop != null) {
+                AsyncImage(backdropRequest, null, Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -0.4f))
+            }
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                0f to background, 0.18f to background.copy(alpha = 0.35f), 0.4f to Color.Transparent
+            )))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                0f to background.copy(alpha = 0.55f), 0.2f to Color.Transparent,
+                0.6f to Color.Transparent, 1f to background
+            )))
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(start = 18.dp, end = 42.dp, top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            if (poster != null) {
+                AsyncImage(posterRequest, null,
+                    Modifier.width(84.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp))
+                        .testTag("collection_preview_poster"),
+                    contentScale = ContentScale.Crop)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                CollectionTitle(
+                    title = item?.title ?: catalog?.title.orEmpty(),
+                    logoUrl = clearLogoUrl,
+                    isMobile = false,
+                    compact = false,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                CollectionPreviewDetails(catalog, item, providerLogoUrl, textWidth = 1f, overviewMaxLines = 6)
+            }
         }
     }
 }

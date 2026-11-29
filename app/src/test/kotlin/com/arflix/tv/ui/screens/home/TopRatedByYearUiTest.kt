@@ -14,6 +14,34 @@ class TopRatedByYearUiTest {
         assertThat(moveTopRatedYearCandidate(1890, -1, 2026)).isEqualTo(1890)
     }
 
+    @Test
+    fun yearCandidateJumpsStayInsideSupportedRange() {
+        assertThat(moveTopRatedYearCandidate(2020, 10, 2026)).isEqualTo(2026)
+        assertThat(moveTopRatedYearCandidate(2020, -10, 2026)).isEqualTo(2010)
+        assertThat(moveTopRatedYearCandidate(1895, -10, 2026)).isEqualTo(1890)
+    }
+
+    @Test
+    fun yearOptionsRunFromCurrentYearToFirstSupportedYear() {
+        val years = topRatedYearOptions(2026)
+
+        assertThat(years.first()).isEqualTo(2026)
+        assertThat(years.last()).isEqualTo(1890)
+        assertThat(years).hasSize(137)
+        assertThat(years).isInOrder(Comparator.reverseOrder<Int>())
+    }
+
+    @Test
+    fun pickerOpensWithTheAppliedYearInView() {
+        val years = topRatedYearOptions(2026)
+
+        // Near the top there is nothing above to scroll to.
+        assertThat(topRatedYearPickerScrollIndex(2026, 2026)).isEqualTo(0)
+        assertThat(topRatedYearPickerScrollIndex(2025, 2026)).isEqualTo(0)
+        // Otherwise the year sits two rows below the first visible one.
+        assertThat(years[topRatedYearPickerScrollIndex(1994, 2026) + 2]).isEqualTo(1994)
+        assertThat(years[topRatedYearPickerScrollIndex(1890, 2026) + 2]).isEqualTo(1890)
+    }
 
     @Test
     fun topRatedYearTabs_staysInsideSupportedRange() {

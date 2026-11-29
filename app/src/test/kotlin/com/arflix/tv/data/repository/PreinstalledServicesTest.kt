@@ -44,7 +44,13 @@ class PreinstalledServicesTest {
         val genres = MediaRepository.buildPreinstalledDefaults()
             .filter { it.kind == CatalogKind.COLLECTION && it.collectionGroup == CollectionGroupKind.GENRE }
         assertTrue(genres.isNotEmpty())
-        assertTrue(genres.all { it.collectionSources.all { s -> s.kind == CollectionSourceKind.TMDB_GENRE } })
+        // Supernatural is a keyword query, since TMDB has no genre for it.
+        val (supernatural, plain) = genres.partition { it.title == "Supernatural" }
+        assertTrue(plain.all { it.collectionSources.all { s -> s.kind == CollectionSourceKind.TMDB_GENRE } })
+        val ghosts = supernatural.single().collectionSources
+        assertTrue(ghosts.all { it.kind == CollectionSourceKind.TMDB_DISCOVER })
+        assertTrue(ghosts.all { !it.discoverParams?.get("with_keywords").isNullOrBlank() })
+        assertEquals("27", ghosts.first { it.mediaType == "movie" }.discoverParams?.get("with_genres"))
         val action = genres.first { it.title == "Action" }
         assertTrue(action.collectionSources.any { it.mediaType == "movie" && it.tmdbGenreId == 28 })
         assertTrue(action.collectionSources.any { it.mediaType == "series" && it.tmdbGenreId == 10759 })

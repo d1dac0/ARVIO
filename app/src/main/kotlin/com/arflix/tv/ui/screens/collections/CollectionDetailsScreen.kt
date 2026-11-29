@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -1279,7 +1280,16 @@ internal fun CollectionItemsGrid(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val isMobile = LocalDeviceType.current.isTouchDevice()
-    val layout = collectionGridLayout(maxWidth.value.toInt(), isMobile, usePosterCards)
+    // TV shows four poster columns with the focused title previewed beside them. Sports
+    // events are landscape tiles without posters and keep the stacked layout.
+    val sideBySide = !isMobile && !isSportsCollection
+    @Suppress("NAME_SHADOWING")
+    val usePosterCards = usePosterCards || sideBySide
+    val layout = if (sideBySide) {
+        collectionSideBySideLayout(maxWidth.value.toInt())
+    } else {
+        collectionGridLayout(maxWidth.value.toInt(), isMobile, usePosterCards)
+    }
     val gridColumns = layout.columns
     val cardWidth = layout.cardWidthDp.dp
     val compact = LocalConfiguration.current.screenHeightDp < 480
@@ -1352,15 +1362,29 @@ internal fun CollectionItemsGrid(
     }
 
     Box(Modifier.fillMaxSize().background(appBackgroundDark())) {
-        CollectionBackdrop(catalog, previewItem, isMobile,
-            collectionSpotlightHeight(isMobile, compact) + 150.dp)
-        Column(Modifier.fillMaxSize().padding(top = topContentPadding)) {
-        CollectionSpotlight(
-            catalog, previewItem, isMobile, compact, onBack,
-            providerLogoUrl = providerLogos["${previewItem?.mediaType}_${previewItem?.id}"]
-                ?: previewItem?.primaryNetworkLogo,
-            clearLogoUrl = cardLogoUrls["${previewItem?.mediaType}_${previewItem?.id}"]
-        )
+        val previewProviderLogo = providerLogos["${previewItem?.mediaType}_${previewItem?.id}"]
+            ?: previewItem?.primaryNetworkLogo
+        val previewClearLogo = cardLogoUrls["${previewItem?.mediaType}_${previewItem?.id}"]
+        if (!sideBySide) {
+            CollectionBackdrop(catalog, previewItem, isMobile,
+                collectionSpotlightHeight(isMobile, compact) + 150.dp)
+        }
+        Row(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .weight(if (sideBySide) COLLECTION_SIDE_GRID_FRACTION else 1f)
+                .fillMaxHeight()
+                .padding(top = topContentPadding)
+        ) {
+        if (sideBySide) {
+            CollectionGridHeading(catalog?.title.orEmpty())
+        } else {
+            CollectionSpotlight(
+                catalog, previewItem, isMobile, compact, onBack,
+                providerLogoUrl = previewProviderLogo,
+                clearLogoUrl = previewClearLogo
+            )
+        }
         TvLazyVerticalGrid(
         columns = TvGridCells.Fixed(gridColumns),
         state = gridState,
@@ -1373,7 +1397,11 @@ internal fun CollectionItemsGrid(
         contentPadding = PaddingValues(
             start = if (isMobile) 20.dp else 42.dp,
             top = focusBleedPadding,
-            end = if (isMobile) 20.dp else 42.dp,
+            end = when {
+                isMobile -> 20.dp
+                sideBySide -> COLLECTION_SIDE_GRID_END_DP.dp
+                else -> 42.dp
+            },
             bottom = 48.dp + focusBleedPadding + LocalBottomBarInset.current
         ),
         verticalArrangement = Arrangement.spacedBy(if (usePosterCards) 18.dp else 14.dp),
@@ -1453,7 +1481,8 @@ internal fun CollectionItemsGrid(
                     width = cardWidth,
                     isLandscape = !usePosterCards,
                     logoImageUrl = cardLogoUrl,
-                    showTitle = true,
+                    // Beside the grid, the preview panel already names the focused title.
+                    showTitle = !sideBySide,
                     titleMaxLines = if (usePosterCards) 2 else 1,
                     titleMinLines = if (usePosterCards) 2 else 1,
                     onFocused = {
@@ -1516,9 +1545,34 @@ internal fun CollectionItemsGrid(
         }
     }
     }
+    if (sideBySide) {
+        CollectionPreviewPanel(
+            catalog = catalog,
+            item = previewItem,
+            providerLogoUrl = previewProviderLogo,
+            clearLogoUrl = previewClearLogo,
+            modifier = Modifier.weight(1f - COLLECTION_SIDE_GRID_FRACTION).fillMaxHeight()
+        )
+    }
+    }
     }
 }
 
+}
+
+@Composable
+private fun CollectionGridHeading(title: String) {
+    androidx.tv.material3.Text(
+        text = title,
+        style = ArflixTypography.sectionTitle.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold),
+        color = TextPrimary,
+        maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = COLLECTION_SIDE_GRID_START_DP.dp, end = 12.dp, top = 14.dp, bottom = 8.dp)
+            .testTag("collection_heading")
+    )
 }
 
 @Composable

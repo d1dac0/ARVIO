@@ -9,7 +9,7 @@ import org.junit.Test
 class ArvioCollectionsTest {
     @Test fun `defaults are independent queries with complete artwork and descriptions`() {
         val entries = ArvioCollections.entries
-        assertEquals(43, entries.size)
+        assertEquals(52, entries.size)
         assertEquals(entries.size, entries.map { it.id }.toSet().size)
         entries.forEach { entry ->
             assertTrue(entry.description!!.length > 25)
@@ -19,8 +19,14 @@ class ArvioCollectionsTest {
             assertTrue(entry.sources.none { it.kind in setOf(CollectionSourceKind.ADDON_CATALOG,
                 CollectionSourceKind.TMDB_LIST, CollectionSourceKind.MDBLIST_PUBLIC, CollectionSourceKind.TRAKT_LIST) })
         }
+        assertEquals(
+            listOf("Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama", "Family",
+                "Fantasy", "History", "Horror", "Music", "Mystery", "Romance", "Science Fiction", "Supernatural", "Thriller",
+                "War", "Western"),
+            entries.filter { it.group == CollectionGroupKind.GENRE }.map { it.title }
+        )
         val defaults = MediaRepository.buildPreinstalledDefaults()
-        assertEquals(43, defaults.count { it.kind == CatalogKind.COLLECTION })
+        assertEquals(52, defaults.count { it.kind == CatalogKind.COLLECTION })
         assertEquals(5, defaults.count { it.kind == CatalogKind.COLLECTION_RAIL })
         assertTrue(defaults.all(CollectionTemplateManifest::isValidCollectionConfig))
         val ids = defaults.map { it.id }

@@ -207,6 +207,7 @@ class MediaRepository @Inject constructor(
         imdbRatingCache.clear()
         imdbEpisodeRatingsCache.clear()
         imdbScoresByIdCache.clear()
+        topRatedByYearCache.clear()
         episodeImdbIdCache.clear()
         imdbIdCache.clear()
         addonImdbToTmdbCache.clear()
@@ -235,9 +236,11 @@ class MediaRepository @Inject constructor(
     private val seasonEpisodesCache = boundedCache<CacheEntry<List<Episode>>>(50)
     private val imdbRatingCache = boundedCache<CacheEntry<String>>(100)
     private val imdbEpisodeRatingsCache = boundedCache<CacheEntry<Map<Pair<Int, Int>, String>>>(50)
-    private val imdbScoresByIdCache = boundedCache<CacheEntry<ImdbTitleScore>>(250)
+    // Sized for year rankings, which score up to 200 candidates per selected year.
+    private val imdbScoresByIdCache = boundedCache<CacheEntry<ImdbTitleScore>>(2_000)
+    private val topRatedByYearCache = boundedCache<CacheEntry<List<MediaItem>>>(48)
     private val episodeImdbIdCache = boundedCache<CacheEntry<String>>(100)
-    private val imdbIdCache = boundedCache<String>(100)
+    private val imdbIdCache = boundedCache<String>(2_000)
     private val addonImdbToTmdbCache = boundedCache<CacheEntry<Pair<MediaType, Int>?>>(100)
     private val addonTitleToTmdbCache = boundedCache<CacheEntry<Pair<MediaType, Int>?>>(100)
     private val homeServerLogoRefCache = boundedCache<CacheEntry<Pair<MediaType, Int>?>>(100)
@@ -751,7 +754,7 @@ class MediaRepository @Inject constructor(
         }
         if (idsToFetch.isEmpty()) return@withContext result
 
-        idsToFetch.chunked(100).forEach { chunk ->
+        val fetchedChunks = idsToFetch.chunked(100).map { chunk -> async {
             val url = "https://api.agregarr.org/api/ratings".toHttpUrl().newBuilder().apply {
                 chunk.forEach { addQueryParameter("id", it) }
             }.build()
@@ -761,7 +764,7 @@ class MediaRepository @Inject constructor(
                 .header("User-Agent", OkHttpProvider.userAgentOr("Mozilla/5.0 (Android TV; ARVIO)"))
                 .build()
 
-            val fetched = runCatching {
+            runCatching {
                 okHttpClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) return@use emptyMap<String, ImdbTitleScore>()
                     val body = response.body?.string().orEmpty()
@@ -780,7 +783,9 @@ class MediaRepository @Inject constructor(
                     }
                 }
             }.getOrDefault(emptyMap())
+        } }.awaitAll()
 
+        fetchedChunks.forEach { fetched ->
             fetched.forEach { (imdbId, score) ->
                 imdbScoresByIdCache[imdbId] = CacheEntry(score, now)
                 result[imdbId] = score
@@ -850,7 +855,13 @@ class MediaRepository @Inject constructor(
         /** Upper bound for a TMDB page used as a catalog row (discover pages are endless). */
         private const val TMDB_CATALOG_MAX_ITEMS = 200
         private const val TOP_RATED_BY_YEAR_CANDIDATE_PAGES = 10
-        private const val TOP_RATED_BY_YEAR_EXTERNAL_ID_CONCURRENCY = 8
+        private const val TOP_RATED_BY_YEAR_EXTERNAL_ID_CONCURRENCY = 16
+        private const val TOP_RATED_BY_YEAR_CACHE_MS = 30 * 60 * 1000L
+        /**
+         * A film needs 10,000 IMDb votes to rank. IMDb counts run several times TMDB's, so a
+         * film under this TMDB count cannot qualify and is not worth an IMDb id lookup.
+         */
+        private const val TOP_RATED_BY_YEAR_MIN_TMDB_VOTES = 50
 
         /**
          * Build the full preinstalled catalog list for a fresh profile:
@@ -3238,10 +3249,13 @@ class MediaRepository @Inject constructor(
     ): List<MediaItem> = coroutineScope {
         require(selectedYear >= TOP_RATED_BY_YEAR_MIN_YEAR) { "Unsupported release year: $selectedYear" }
         if (limit <= 0) return@coroutineScope emptyList()
+        val cacheKey = "home|$selectedYear|${genreId ?: ""}|$minImdbVotes|$limit|$contentLanguage"
+        cachedTopRatedByYear(cacheKey)?.let { return@coroutineScope it }
 
         val firstPage = tmdbApi.discoverMovies(
             apiKey = apiKey,
             sortBy = "vote_count.desc",
+            minVoteCount = TOP_RATED_BY_YEAR_MIN_TMDB_VOTES,
             genres = genreId?.toString(),
             year = selectedYear,
             language = contentLanguage,
@@ -3257,6 +3271,7 @@ class MediaRepository @Inject constructor(
                         tmdbApi.discoverMovies(
                             apiKey = apiKey,
                             sortBy = "vote_count.desc",
+                            minVoteCount = TOP_RATED_BY_YEAR_MIN_TMDB_VOTES,
                             genres = genreId?.toString(),
                             year = selectedYear,
                             language = contentLanguage,
@@ -3291,7 +3306,18 @@ class MediaRepository @Inject constructor(
             limit = limit
         )
         cacheItems(ranked)
+        rememberTopRatedByYear(cacheKey, ranked)
         ranked
+    }
+
+    private fun cachedTopRatedByYear(key: String): List<MediaItem>? =
+        topRatedByYearCache[key]
+            ?.takeIf { System.currentTimeMillis() - it.timestamp < TOP_RATED_BY_YEAR_CACHE_MS }
+            ?.data
+
+    /** An empty ranking is not kept: it may be a failed lookup rather than a year with no films. */
+    private fun rememberTopRatedByYear(key: String, ranked: List<MediaItem>) {
+        if (ranked.isNotEmpty()) topRatedByYearCache[key] = CacheEntry(ranked, System.currentTimeMillis())
     }
 
     /**
@@ -3307,6 +3333,9 @@ class MediaRepository @Inject constructor(
     ): List<MediaItem> = coroutineScope {
         require(selectedYear >= TOP_RATED_BY_YEAR_MIN_YEAR) { "Unsupported release year: $selectedYear" }
         if (limit <= 0) return@coroutineScope emptyList()
+        val cacheKey = "collection|${catalog.id}|${catalog.collectionSources.hashCode()}|$selectedYear|" +
+            "$minImdbVotes|$limit|$contentLanguage"
+        cachedTopRatedByYear(cacheKey)?.let { return@coroutineScope it }
 
         val yearSources = catalog.collectionSources.map { source ->
             val params = source.discoverParams.orEmpty()
@@ -3390,6 +3419,7 @@ class MediaRepository @Inject constructor(
             limit = limit
         )
         cacheItems(ranked)
+        rememberTopRatedByYear(cacheKey, ranked)
         ranked
     }
 

@@ -5,6 +5,7 @@ import com.arflix.tv.data.model.AutoplayLimits
 import com.arflix.tv.data.repository.ProgressiveStreamResult
 import com.arflix.tv.data.repository.providerScopedStreamIdentity
 import com.arflix.tv.ui.screens.details.isAutoPlayableStream
+import com.arflix.tv.ui.screens.details.isAwaitingDebridDownload
 import com.arflix.tv.ui.screens.details.matchesAutoplayLimits
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +18,14 @@ internal fun eligiblePlayerAutoplayStreams(
     streams: List<StreamSource>, minimumQuality: Int, limits: AutoplayLimits = AutoplayLimits()
 ): List<StreamSource> =
     streams.filter { isAutoPlayableStream(it) && matchesAutoplayLimits(it, minimumQuality, limits) }
+
+/**
+ * The streams a title's remembered source may resume from: anything playable, whatever the
+ * autoplay limits say. Those limits rank sources nobody chose; the source the viewer already
+ * watched this title from was chosen, so a quality floor or size cap must not swap it out.
+ */
+internal fun resumablePlayerStreams(streams: List<StreamSource>): List<StreamSource> =
+    streams.filter { isAutoPlayableStream(it) && !isAwaitingDebridDownload(it) }
 
 internal enum class PlayerAutoplayAvailability { SEARCHING, READY, NO_MATCH, NO_SOURCES, SELECTED }
 

@@ -98,4 +98,28 @@ class StreamSourceQueryFilterTest {
         assertThat(presented).containsExactlyElementsIn(streams).inOrder()
         assertThat(cache.values).containsExactly("4K", "1080p", "720p").inOrder()
     }
+
+    @Test
+    fun `Audio Latino shortcut applies the lat filter and clears it when pressed again`() {
+        assertThat(toggleAudioLatinoQuery("")).isEqualTo("lat")
+        assertThat(toggleAudioLatinoQuery("lat")).isEmpty()
+        assertThat(toggleAudioLatinoQuery(" LAT ")).isEmpty()
+        // Another filter is replaced, not combined: the shortcut always means "lat".
+        assertThat(toggleAudioLatinoQuery("1080")).isEqualTo("lat")
+        assertThat(isAudioLatinoQuery("lat")).isTrue()
+        assertThat(isAudioLatinoQuery("latino")).isFalse()
+        assertThat(isAudioLatinoQuery("")).isFalse()
+    }
+
+    @Test
+    fun `sources over 20 GB are left out and ones with no known size are kept`() {
+        assertThat(sourceWithinSizeLimit(torrent(size = "4 GB"))).isTrue()
+        assertThat(sourceWithinSizeLimit(torrent(size = "19.9 GB"))).isTrue()
+        assertThat(sourceWithinSizeLimit(torrent(size = "20 GB"))).isTrue()
+        assertThat(sourceWithinSizeLimit(torrent(size = "20.1 GB"))).isFalse()
+        assertThat(sourceWithinSizeLimit(torrent(size = "58.3 GB"))).isFalse()
+        assertThat(sourceWithinSizeLimit(torrent(size = "1.2 TB"))).isFalse()
+        assertThat(sourceWithinSizeLimit(torrent(size = "900 MB"))).isTrue()
+        assertThat(sourceWithinSizeLimit(torrent(size = ""))).isTrue()
+    }
 }

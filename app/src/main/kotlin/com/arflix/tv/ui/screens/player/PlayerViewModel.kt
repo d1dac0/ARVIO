@@ -1748,7 +1748,7 @@ class PlayerViewModel @Inject constructor(
                     recentSourceGate.onStreams(mergedStreams)
                     if (progressive.isFinal && !supplementalSourcesStillLoading) recentSourceGate.release()
                     val holdForRecentSource = recentSourceGate.isHolding(recentSourceClock())
-                    val recentAutoplayStream = recentSourceGate.recentCandidate(autoplayStreams)
+                    val recentAutoplayStream = recentSourceGate.recentCandidate(resumablePlayerStreams(mergedStreams))
                     if (!autoplaySelected && autoplayStreams.isNotEmpty() && autoplayDeferredJob == null &&
                         !holdForRecentSource && canStartAutoplay()
                     ) {
@@ -1784,7 +1784,9 @@ class PlayerViewModel @Inject constructor(
                     }
                     val autoplayTopStream = pickAutoplayTopStream(autoplayStreams, preferredLanguage)
                     val hasRequestedPreferredStream = hasRequestedPreferredStream(autoplayStreams)
-                    val shouldSelectNow = !autoplaySelected && autoplayStreams.isNotEmpty() && canStartAutoplay() && homeServerReadyForAutoplay && (
+                    val shouldSelectNow = !autoplaySelected &&
+                        (autoplayStreams.isNotEmpty() || recentAutoplayStream != null) &&
+                        canStartAutoplay() && homeServerReadyForAutoplay && (
                         recentAutoplayStream != null || (
                             !holdForRecentSource && (
                                 cacheHit ||
@@ -1809,7 +1811,9 @@ class PlayerViewModel @Inject constructor(
                             "autoplayNow streams=${mergedStreams.size} completed=$completed/$total final=${progressive.isFinal} " +
                                 "cached=$hasCachedReadyStream preferred=$hasRequestedPreferredStream top=${autoplayTopStream?.let { streamDiag(it) } ?: "none"}"
                         )
-                        autoplaySelectBest(autoplayStreams, preferredLanguage)
+                        // The whole list, not only the eligible ones: the remembered source
+                        // resumes even when the autoplay limits would rank it out.
+                        autoplaySelectBest(mergedStreams, preferredLanguage)
                     }
                 }
 
@@ -2885,12 +2889,18 @@ class PlayerViewModel @Inject constructor(
         val healthyStreams = sortStreamsByQualityAndSize(
             eligiblePlayerAutoplayStreams(streams, autoPlayMinimumQuality, autoPlayLimits), preferredLanguage
         )
-        if (healthyStreams.isEmpty()) return
         // Every autoplay entry point lands here. The source this title was last really watched
-        // from beats the ranking, and while the gate holds nothing else may start.
+        // from beats the ranking and the autoplay limits, and while the gate holds nothing else
+        // may start.
         recentSourceGate.onStreams(streams)
-        val recentCandidate = recentSourceGate.recentCandidate(healthyStreams)
-        if (recentCandidate == null && recentSourceGate.isHolding(recentSourceClock())) return
+        val recentCandidate = recentSourceGate.recentCandidate(resumablePlayerStreams(streams))
+        if (recentCandidate != null) {
+            playbackDiag("autoplaySelected selected=${streamDiag(recentCandidate)} usedRecent=true")
+            selectStream(recentCandidate)
+            return
+        }
+        if (healthyStreams.isEmpty()) return
+        if (recentSourceGate.isHolding(recentSourceClock())) return
         val hasExplicitPreferred =
             !currentPreferredBingeGroup.isNullOrBlank() ||
                 !currentPreferredAddonId.isNullOrBlank() ||
@@ -2913,7 +2923,7 @@ class PlayerViewModel @Inject constructor(
         }
 
         val stabilitySelected = pickAutoplayTopStream(healthyStreams, preferredLanguage)
-        val selected = recentCandidate ?: if (hasExplicitPreferred) {
+        val selected = if (hasExplicitPreferred) {
             preferredFromBingeGroup ?: preferredNavigationCandidate ?: stabilitySelected ?: healthyStreams.first()
         } else {
             stabilitySelected ?: healthyStreams.first()
@@ -2921,7 +2931,7 @@ class PlayerViewModel @Inject constructor(
         playbackDiag(
             "autoplaySelected selected=${streamDiag(selected)} " +
                 "preferredNavigation=${streamDiag(preferredNavigationCandidate)} " +
-                "usedRecent=${recentCandidate != null} " +
+                "usedRecent=false " +
                 "usedPreferred=${hasExplicitPreferred && (selected === preferredFromBingeGroup || selected === preferredNavigationCandidate)}"
         )
         selectStream(selected)

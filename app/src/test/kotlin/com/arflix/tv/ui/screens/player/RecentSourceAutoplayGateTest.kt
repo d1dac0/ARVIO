@@ -13,6 +13,22 @@ class RecentSourceAutoplayGateTest {
     private val recent = RecentPlayedSource.of(MediaType.MOVIE, 7, null, null, recentStream, playedAtMs = 1L)
 
     @Test
+    fun theRecentSourceResumesEvenWhenAutoplayLimitsWouldRejectIt() {
+        // Picked by hand last time: 720p, below a 1080p autoplay floor.
+        val handPicked = recentStream.copy(source = "Movie 720p LATINO", quality = "720p", size = "2 GB")
+        val best = stream(addonId = "torrentio", url = "https://torrentio/play/best").copy(source = "Movie 2160p", quality = "4K", size = "18 GB")
+        val streams = listOf(best, handPicked)
+        val gate = RecentSourceAutoplayGate()
+        gate.arm(RecentPlayedSource.of(MediaType.MOVIE, 7, null, null, handPicked, playedAtMs = 1L), nowMs = 0L)
+
+        val eligible = eligiblePlayerAutoplayStreams(streams, minimumQuality = 3)
+
+        assertThat(eligible).containsExactly(best)
+        assertThat(gate.recentCandidate(eligible)).isNull()
+        assertThat(gate.recentCandidate(resumablePlayerStreams(streams))).isEqualTo(handPicked)
+    }
+
+    @Test
     fun withoutARecentSourceItNeverHolds() {
         val gate = RecentSourceAutoplayGate()
         gate.arm(null, nowMs = 0L)

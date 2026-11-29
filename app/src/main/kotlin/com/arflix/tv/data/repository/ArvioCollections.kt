@@ -20,6 +20,19 @@ internal object ArvioCollections {
     private const val THRILLER = "/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg"
     private const val FANTASY = "/zRKQW58MBEY078AxkHxEJzUskCl.jpg"
     private const val ADVENTURE = "/uRNgkJSkNBFbbn9fPsEjDIy8Sh3.jpg"
+    private const val ANIMATED = "/7d6EY00g1c39SGZOoCJ5Py9nNth.jpg"
+    private const val DRAMA = "/kXfqcdQKsToO0OUXHcrrNCHDBzO.jpg"
+    private const val HISTORY = "/zb6fM1CX41D9rF9hdgclu0peUmy.jpg"
+    private const val MUSIC = "/fRGxZuo7jJUWQsVg9PREb98Aclp.jpg"
+    private const val MYSTERY = "/cjTQSwcsfVdirSFSHNBXRGkxmWa.jpg"
+    private const val ROMANCE = "/nlPCdZlHtRNcF6C9hzUH4ebmV1w.jpg"
+    private const val SUPERNATURAL = "/ecKQlAEG95k62SMGhvX83oEqANK.jpg"
+    // TMDB keywords: ghost, haunted house, haunting, paranormal, poltergeist, ghost story,
+    // supernatural horror, vengeful ghost. Slasher and serial killer titles are left out.
+    private const val SUPERNATURAL_KEYWORDS = "162846|3358|10224|9853|3350|156580|256183|41411"
+    private const val KILLER_KEYWORDS = "12339,10714"
+    private const val WAR = "/tUWivz05fcY14K6RzicRm7IHkUD.jpg"
+    private const val WESTERN = "/eoCSp75lxatmIa6aGqfnzwtbttd.jpg"
 
     val entries: List<CollectionTemplateEntry> = buildList {
         add(entry("Audience favourites", CollectionGroupKind.FEATURED, SCIENCE,
@@ -54,14 +67,28 @@ internal object ArvioCollections {
 
         add(genre("Action", 28, 10759, ACTION, "High stakes, daring escapes and larger-than-life adventures."))
         add(genre("Adventure", 12, 10759, ADVENTURE, "Journeys to unfamiliar places and stories of discovery."))
+        add(genre("Animation", 16, 16, ANIMATED, "Animated films and series for every age, from hand-drawn classics to new worlds."))
         add(genre("Comedy", 35, 35, COMEDY, "Sharp comedies, familiar favourites and stories with a lighter touch."))
         add(genre("Crime", 80, 80, CRIME, "Investigations, criminal empires and lives on the wrong side of the law."))
         add(genre("Documentary", 99, 99, DOCUMENTARY, "Real stories and remarkable people, places and ideas."))
+        add(genre("Drama", 18, 18, DRAMA, "Character-driven stories about ambition, family, loss and hope."))
         add(genre("Family", 10751, 10751, FAMILY, "Films and series to discover together."))
         add(genre("Fantasy", 14, 10765, FANTASY, "Mythical worlds, extraordinary powers and imagined possibilities."))
+        add(genre("History", 36, null, HISTORY, "Real events and the people who shaped them, brought to the screen."))
         add(genre("Horror", 27, null, HORROR, "Unsettling mysteries, supernatural stories and cinematic nightmares."))
+        add(genre("Music", 10402, null, MUSIC, "Musicals, concert films and stories driven by performers and their songs."))
+        add(genre("Mystery", 9648, 9648, MYSTERY, "Whodunits, hidden motives and puzzles that hold until the final reveal."))
+        add(genre("Romance", 10749, null, ROMANCE, "Love stories, from first meetings to bittersweet goodbyes."))
         add(genre("Science Fiction", 878, 10765, SCIENCE, "New worlds, speculative futures and journeys beyond our own."))
+        add(entry("Supernatural", CollectionGroupKind.GENRE, SUPERNATURAL,
+            "Ghosts, hauntings and the paranormal: horror without the slashers and serial killers.", listOf(
+                discover("movie", "popularity.desc", "with_genres" to "27",
+                    "with_keywords" to SUPERNATURAL_KEYWORDS, "without_keywords" to KILLER_KEYWORDS),
+                discover("series", "popularity.desc", "with_genres" to "9648|10765",
+                    "with_keywords" to SUPERNATURAL_KEYWORDS, "without_keywords" to KILLER_KEYWORDS))))
         add(genre("Thriller", 53, null, THRILLER, "Tense stories built on uncertainty, intrigue and suspense."))
+        add(genre("War", 10752, 10768, WAR, "Stories from the front line and from the people that conflict leaves behind."))
+        add(genre("Western", 37, 37, WESTERN, "Frontier towns, outlaws and long rides across open country."))
 
         add(franchise("Star Wars", 10, "/iY2ujEY2m68OTTlPFTiHub9joHS.jpg", "The Skywalker films, in release order."))
         add(franchise("Lord of the Rings", 119, "/bccR2CGTWVVSZAG0yqmy3DIvhTX.jpg", "The journey through Middle-earth, in release order."))

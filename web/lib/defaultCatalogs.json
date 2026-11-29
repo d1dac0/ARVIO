@@ -736,6 +736,37 @@
     "enabled": true
   },
   {
+    "id": "collection_genre_animation",
+    "title": "Animation",
+    "sourceType": "preinstalled",
+    "isPreinstalled": true,
+    "kind": "COLLECTION",
+    "collectionGroup": "GENRE",
+    "collectionDescription": "Animated films and series for every age, from hand-drawn classics to new worlds.",
+    "collectionCoverImageUrl": "https://image.tmdb.org/t/p/w780/7d6EY00g1c39SGZOoCJ5Py9nNth.jpg",
+    "collectionFocusGifUrl": "https://image.tmdb.org/t/p/w780/7d6EY00g1c39SGZOoCJ5Py9nNth.jpg",
+    "collectionHeroImageUrl": "https://image.tmdb.org/t/p/w1280/7d6EY00g1c39SGZOoCJ5Py9nNth.jpg",
+    "collectionTileShape": "LANDSCAPE",
+    "collectionHideTitle": false,
+    "collectionSources": [
+      {
+        "kind": "TMDB_GENRE",
+        "mediaType": "movie",
+        "tmdbGenreId": 16,
+        "sortBy": "popularity.desc"
+      },
+      {
+        "kind": "TMDB_GENRE",
+        "mediaType": "series",
+        "tmdbGenreId": 16,
+        "sortBy": "popularity.desc"
+      }
+    ],
+    "requiredAddonUrls": [],
+    "name": "Animation",
+    "enabled": true
+  },
+  {
     "id": "collection_genre_comedy",
     "title": "Comedy",
     "sourceType": "preinstalled",
@@ -829,6 +860,37 @@
     "enabled": true
   },
   {
+    "id": "collection_genre_drama",
+    "title": "Drama",
+    "sourceType": "preinstalled",
+    "isPreinstalled": true,
+    "kind": "COLLECTION",
+    "collectionGroup": "GENRE",
+    "collectionDescription": "Character-driven stories about ambition, family, loss and hope.",
+    "collectionCoverImageUrl": "https://image.tmdb.org/t/p/w780/kXfqcdQKsToO0OUXHcrrNCHDBzO.jpg",
+    "collectionFocusGifUrl": "https://image.tmdb.org/t/p/w780/kXfqcdQKsToO0OUXHcrrNCHDBzO.jpg",
+    "collectionHeroImageUrl": "https://image.tmdb.org/t/p/w1280/kXfqcdQKsToO0OUXHcrrNCHDBzO.jpg",
+    "collectionTileShape": "LANDSCAPE",
+    "collectionHideTitle": false,
+    "collectionSources": [
+      {
+        "kind": "TMDB_GENRE",
+        "mediaType": "movie",
+        "tmdbGenreId": 18,
+        "sortBy": "popularity.desc"
+      },
+      {
+        "kind": "TMDB_GENRE",
+        "mediaType": "series",
+        "tmdbGenreId": 18,
+        "sortBy": "popularity.desc"
+      }
+    ],
+    "requiredAddonUrls": [],
+    "name": "Drama",
+    "enabled": true
+  },
+  {
     "id": "collection_genre_family",
     "title": "Family",
     "sourceType": "preinstalled",
@@ -891,6 +953,31 @@
     "enabled": true
   },
   {
+    "id": "collection_genre_history",
+    "title": "History",
+    "sourceType": "preinstalled",
+    "isPreinstalled": true,
+    "kind": "COLLECTION",
+    "collectionGroup": "GENRE",
+    "collectionDescription": "Real events and the people who shaped them, brought to the screen.",
+    "collectionCoverImageUrl": "https://image.tmdb.org/t/p/w780/zb6fM1CX41D9rF9hdgclu0peUmy.jpg",
+    "collectionFocusGifUrl": "https://image.tmdb.org/t/p/w780/zb6fM1CX41D9rF9hdgclu0peUmy.jpg",
+    "collectionHeroImageUrl": "https://image.tmdb.org/t/p/w1280/zb6fM1CX41D9rF9hdgclu0peUmy.jpg",
+    "collectionTileShape": "LANDSCAPE",
+    "collectionHideTitle": false,
+    "collectionSources": [
+      {
+        "kind": "TMDB_GENRE",
+        "mediaType": "movie",
+        "tmdbGenreId": 36,
+        "sortBy": "popularity.desc"
+      }
+    ],
+    "requiredAddonUrls": [],
+    "name": "History",
+    "enabled": true
+  },
+  {
     "id": "collection_genre_horror",
     "title": "Horror",
     "sourceType": "preinstalled",
@@ -913,6 +1000,87 @@
     ],
     "requiredAddonUrls": [],
     "name": "Horror",
+    "enabled": true
+  },
+  {
+    "id": "collection_genre_music",
+    "title": "Music",
+    "sourceType": "preinstalled",
+    "isPreinstalled": true,
+    "kind": "COLLECTION",
+    "collectionGroup": "GENRE",
+    "collectionDescription": "Musicals, concert films and stories driven by performers and their songs.",
+    "collectionCoverImageUrl": "https://image.tmdb.org/t/p/w780/fRGxZuo7jJUWQsVg9PREb98Aclp.jpg",
+    "collectionFocusGifUrl": "https://image.tmdb.org/t/p/w780/fRGxZuo7jJUWQsVg9PREb98Aclp.jpg",
+    "collectionHeroImageUrl": "https://image.tmdb.org/t/p/w1280/fRGxZuo7jJUWQsVg9PREb98Aclp.jpg",
+    "collectionTileShape": "LANDSCAPE",
+    "collectionHideTitle": false,
+    "collectionSources": [
+      {
+        "kind": "TMDB_GENRE",
+        "mediaType": "movie",
+        "tmdbGenreId": 10402,
+        "sortBy": "popularity.desc"
+      }
+    ],
+    "requiredAddonUrls": [],
+    "name": "Music",
+    "enabled": true
+  },
+  {
+    "id": "collection_genre_mystery",
+    "title": "Mystery",
+    "sourceType": "preinstalled",
+    "isPreinstalled": true,
+    "kind": "COLLECTION",
+    "collectionGroup": "GENRE",
+    "collectionDescription": "Whodunits, hidden motives and puzzles that hold until the final reveal.",
+    "collectionCoverImageUrl": "https://image.tmdb.org/t/p/w780/cjTQSwcsfVdirSFSHNBXRGkxmWa.jpg",
+    "collectionFocusGifUrl": "https://image.tmdb.org/t/p/w780/cjTQSwcsfVdirSFSHNBXRGkxmWa.jpg",
+    "collectionHeroImageUrl": "https://image.tmdb.org/t/p/w1280/cjTQSwcsfVdirSFSHNBXRGkxmWa.jpg",
+    "collectionTileShape": "LANDSCAPE",
+    "collectionHideTitle": false,
+    "collectionSources": [
+      {
+        "kind": "TMDB_GENRE",
+        "mediaType": "movie",
+        "tmdbGenreId": 9648,
+        "sortBy": "popularity.desc"
+      },
+      {
+        "kind": "TMDB_GENRE",
+        "mediaType": "series",
+        "tmdbGenreId": 9648,
+        "sortBy": "popularity.desc"
+      }
+    ],
+    "requiredAddonUrls": [],
+    "name": "Mystery",
+    "enabled": true
+  },
+  {
+    "id": "collection_genre_romance",
+    "title": "Romance",
+    "sourceType": "preinstalled",
+    "isPreinstalled": true,
+    "kind": "COLLECTION",
+    "collectionGroup": "GENRE",
+    "collectionDescription": "Love stories, from first meetings to bittersweet goodbyes.",
+    "collectionCoverImageUrl": "https://image.tmdb.org/t/p/w780/nlPCdZlHtRNcF6C9hzUH4ebmV1w.jpg",
+    "collectionFocusGifUrl": "https://image.tmdb.org/t/p/w780/nlPCdZlHtRNcF6C9hzUH4ebmV1w.jpg",
+    "collectionHeroImageUrl": "https://image.tmdb.org/t/p/w1280/nlPCdZlHtRNcF6C9hzUH4ebmV1w.jpg",
+    "collectionTileShape": "LANDSCAPE",
+    "collectionHideTitle": false,
+    "collectionSources": [
+      {
+        "kind": "TMDB_GENRE",
+        "mediaType": "movie",
+        "tmdbGenreId": 10749,
+        "sortBy": "popularity.desc"
+      }
+    ],
+    "requiredAddonUrls": [],
+    "name": "Romance",
     "enabled": true
   },
   {
@@ -947,6 +1115,47 @@
     "enabled": true
   },
   {
+    "id": "collection_genre_supernatural",
+    "title": "Supernatural",
+    "sourceType": "preinstalled",
+    "isPreinstalled": true,
+    "kind": "COLLECTION",
+    "collectionGroup": "GENRE",
+    "collectionDescription": "Ghosts, hauntings and the paranormal: horror without the slashers and serial killers.",
+    "collectionCoverImageUrl": "https://image.tmdb.org/t/p/w780/ecKQlAEG95k62SMGhvX83oEqANK.jpg",
+    "collectionFocusGifUrl": "https://image.tmdb.org/t/p/w780/ecKQlAEG95k62SMGhvX83oEqANK.jpg",
+    "collectionHeroImageUrl": "https://image.tmdb.org/t/p/w1280/ecKQlAEG95k62SMGhvX83oEqANK.jpg",
+    "collectionTileShape": "LANDSCAPE",
+    "collectionHideTitle": false,
+    "collectionSources": [
+      {
+        "kind": "TMDB_DISCOVER",
+        "mediaType": "movie",
+        "sortBy": "popularity.desc",
+        "discoverParams": {
+          "include_adult": "false",
+          "with_genres": "27",
+          "with_keywords": "162846|3358|10224|9853|3350|156580|256183|41411",
+          "without_keywords": "12339,10714"
+        }
+      },
+      {
+        "kind": "TMDB_DISCOVER",
+        "mediaType": "series",
+        "sortBy": "popularity.desc",
+        "discoverParams": {
+          "include_adult": "false",
+          "with_genres": "9648|10765",
+          "with_keywords": "162846|3358|10224|9853|3350|156580|256183|41411",
+          "without_keywords": "12339,10714"
+        }
+      }
+    ],
+    "requiredAddonUrls": [],
+    "name": "Supernatural",
+    "enabled": true
+  },
+  {
     "id": "collection_genre_thriller",
     "title": "Thriller",
     "sourceType": "preinstalled",
@@ -969,6 +1178,68 @@
     ],
     "requiredAddonUrls": [],
     "name": "Thriller",
+    "enabled": true
+  },
+  {
+    "id": "collection_genre_war",
+    "title": "War",
+    "sourceType": "preinstalled",
+    "isPreinstalled": true,
+    "kind": "COLLECTION",
+    "collectionGroup": "GENRE",
+    "collectionDescription": "Stories from the front line and from the people that conflict leaves behind.",
+    "collectionCoverImageUrl": "https://image.tmdb.org/t/p/w780/tUWivz05fcY14K6RzicRm7IHkUD.jpg",
+    "collectionFocusGifUrl": "https://image.tmdb.org/t/p/w780/tUWivz05fcY14K6RzicRm7IHkUD.jpg",
+    "collectionHeroImageUrl": "https://image.tmdb.org/t/p/w1280/tUWivz05fcY14K6RzicRm7IHkUD.jpg",
+    "collectionTileShape": "LANDSCAPE",
+    "collectionHideTitle": false,
+    "collectionSources": [
+      {
+        "kind": "TMDB_GENRE",
+        "mediaType": "movie",
+        "tmdbGenreId": 10752,
+        "sortBy": "popularity.desc"
+      },
+      {
+        "kind": "TMDB_GENRE",
+        "mediaType": "series",
+        "tmdbGenreId": 10768,
+        "sortBy": "popularity.desc"
+      }
+    ],
+    "requiredAddonUrls": [],
+    "name": "War",
+    "enabled": true
+  },
+  {
+    "id": "collection_genre_western",
+    "title": "Western",
+    "sourceType": "preinstalled",
+    "isPreinstalled": true,
+    "kind": "COLLECTION",
+    "collectionGroup": "GENRE",
+    "collectionDescription": "Frontier towns, outlaws and long rides across open country.",
+    "collectionCoverImageUrl": "https://image.tmdb.org/t/p/w780/eoCSp75lxatmIa6aGqfnzwtbttd.jpg",
+    "collectionFocusGifUrl": "https://image.tmdb.org/t/p/w780/eoCSp75lxatmIa6aGqfnzwtbttd.jpg",
+    "collectionHeroImageUrl": "https://image.tmdb.org/t/p/w1280/eoCSp75lxatmIa6aGqfnzwtbttd.jpg",
+    "collectionTileShape": "LANDSCAPE",
+    "collectionHideTitle": false,
+    "collectionSources": [
+      {
+        "kind": "TMDB_GENRE",
+        "mediaType": "movie",
+        "tmdbGenreId": 37,
+        "sortBy": "popularity.desc"
+      },
+      {
+        "kind": "TMDB_GENRE",
+        "mediaType": "series",
+        "tmdbGenreId": 37,
+        "sortBy": "popularity.desc"
+      }
+    ],
+    "requiredAddonUrls": [],
+    "name": "Western",
     "enabled": true
   },
   {

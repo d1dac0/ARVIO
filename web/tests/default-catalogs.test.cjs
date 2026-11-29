@@ -12,7 +12,7 @@ const custom = { id: 'my-list', name: 'My list', sourceType: 'mdblist', sourceUr
 
 test('fresh web defaults contain the same ten catalogs and five collection rails as Android', () => {
   const defaults = mergeCatalogs(undefined);
-  assert.equal(defaults.length, 58);
+  assert.equal(defaults.length, 67);
   assert.deepEqual(ids(defaults.filter(c => c.kind === 'STANDARD')), [
     'trending_movies', 'trending_tv', 'trending_anime', 'favorite_tv', 'top10_movies_today',
     'top10_shows_today', 'just_added', 'top_movies_week', 'new_kdramas', 'coming_soon'
@@ -21,16 +21,16 @@ test('fresh web defaults contain the same ten catalogs and five collection rails
   assert.equal(home.length, 15);
   assert.deepEqual(ids(home).slice(0, 8), ['trending_movies', 'trending_tv', 'trending_anime',
     'collection_rail_featured', 'collection_rail_service', 'collection_rail_genre', 'collection_rail_franchise', 'collection_rail_decade']);
-  assert.equal(new Set(ids(defaults)).size, 58);
+  assert.equal(new Set(ids(defaults)).size, 67);
   for (const id of ['latest_tv', 'action', 'bond', 'tmdb_popular_movies', 'tmdb_popular_tv', 'sports']) {
     assert.ok(!defaults.some(c => c.id === id), `${id} is not a default row`);
   }
 });
 
-test('all 43 folders have artwork and direct sources with the correct media tabs', () => {
+test('all 52 folders have artwork and direct sources with the correct media tabs', () => {
   const folders = defaultCatalogs.filter(c => c.kind === 'COLLECTION');
-  assert.equal(folders.length, 43);
-  for (const [group, count] of [['FEATURED', 4], ['SERVICE', 13], ['GENRE', 10], ['FRANCHISE', 10], ['DECADE', 6]]) {
+  assert.equal(folders.length, 52);
+  for (const [group, count] of [['FEATURED', 4], ['SERVICE', 13], ['GENRE', 19], ['FRANCHISE', 10], ['DECADE', 6]]) {
     const rail = defaultCatalogs.find(c => c.kind === 'COLLECTION_RAIL' && c.collectionGroup === group);
     assert.equal(collectionFolders(rail, defaultCatalogs).length, count);
   }

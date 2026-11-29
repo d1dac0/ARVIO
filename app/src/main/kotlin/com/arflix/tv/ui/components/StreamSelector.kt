@@ -55,10 +55,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Search
@@ -92,7 +90,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -408,7 +405,6 @@ fun StreamSelector(
     // Free-text filter over the listed releases. "lat" narrows the list to names containing
     // "lat", which is how Latino-audio torrents are usually tagged.
     var sourceQuery by remember { mutableStateOf("") }
-    var showSourceFilterDialog by remember { mutableStateOf(false) }
     val listState = rememberTvLazyListState()
     val addonListState = rememberTvLazyListState()
     val focusRequester = remember { FocusRequester() }
@@ -425,8 +421,8 @@ fun StreamSelector(
         }
     }
 
-    LaunchedEffect(isVisible, showSourceFilterDialog) {
-        if (isVisible && !showSourceFilterDialog && !isMobile) {
+    LaunchedEffect(isVisible) {
+        if (isVisible && !isMobile) {
             runCatching { focusRequester.requestFocus() }
         }
     }
@@ -441,7 +437,6 @@ fun StreamSelector(
             selectedFilterIndex = 0
             focusZone = "streams"
             sourceQuery = ""
-            showSourceFilterDialog = false
             if (!isMobile) {
                 kotlinx.coroutines.delay(50)
                 runCatching { focusRequester.requestFocus() }
@@ -555,9 +550,16 @@ fun StreamSelector(
                 sourceTabId(it.stream) == selectedAddonId
             }
         }
-        val qualityFiltered = addonFiltered.filter { sourceFilterMatches(it, selectedFilter) }
+        // Sources over 20 GB cannot be streamed, so they are never listed.
+        val qualityFiltered = addonFiltered.filter {
+            sourceFilterMatches(it, selectedFilter) && sourceWithinSizeLimit(it.stream)
+        }
         val tokens = sourceQueryTokens(sourceQuery)
         if (tokens.isEmpty()) qualityFiltered else qualityFiltered.filter { sourceMatchesTokens(it.stream, tokens) }
+    }
+
+    val hiddenLargeCount = remember(orderedPresentations) {
+        orderedPresentations.count { !sourceWithinSizeLimit(it.stream) }
     }
 
     // Flatten for navigation
@@ -711,7 +713,7 @@ fun StreamSelector(
                                     }
                                     focusZone == "filter" -> Unit
                                     navigationIndex > 0 -> focusStream(navigationIndex - 1)
-                                    // From the first row, Up reaches the filter pill above the list.
+                                    // From the first row, Up reaches Audio Latino above the list.
                                     streams.isNotEmpty() -> focusZone = "filter"
                                 }
                                 true
@@ -759,8 +761,7 @@ fun StreamSelector(
                                         resetStreamFocus()
                                     }
                                     focusZone == "filter" -> {
-                                        // Opens the TV text-input modal; the system keyboard does the typing.
-                                        showSourceFilterDialog = true
+                                        sourceQuery = toggleAudioLatinoQuery(sourceQuery)
                                     }
                                     else -> flatStreams.getOrNull(navigationIndex)?.let { stream ->
                                         onSelect(stream)
@@ -789,8 +790,8 @@ fun StreamSelector(
                     focusedFilterIndex = focusedFilterIndex,
                     filterFocused = focusZone == "filter",
                     filterQuery = sourceQuery,
-                    onOpenFilter = { showSourceFilterDialog = true },
-                    onClearFilter = { sourceQuery = "" },
+                    onToggleAudioLatino = { sourceQuery = toggleAudioLatinoQuery(sourceQuery) },
+                    hiddenLargeCount = hiddenLargeCount,
                     tabLabels = tabLabels,
                     tabKeys = tabKeys,
                     selectedTabIndex = selectedTabIndex,
@@ -871,12 +872,13 @@ fun StreamSelector(
                         }
                     }
 
-                    // Free-text filter: narrows the list to releases whose name matches the query
-                    // ("lat" for Latino audio).
+                    // One-tap filter for Latino audio releases.
                     if (streams.isNotEmpty()) {
-                        MobileSourceFilterField(
+                        SourceFilterBar(
                             query = sourceQuery,
-                            onQueryChange = { sourceQuery = it },
+                            audioLatinoFocused = false,
+                            onToggleAudioLatino = { sourceQuery = toggleAudioLatinoQuery(sourceQuery) },
+                            hiddenLargeCount = hiddenLargeCount,
                             shownCount = flatPresentations.size,
                             totalCount = sourceCount
                         )
@@ -1067,22 +1069,6 @@ fun StreamSelector(
         }
     }
 
-    // TV text entry for the source filter. TextInputModal uses a native EditText, which is what
-    // makes the TV IME usable here: the picker's own D-pad handler stays out of the way while the
-    // modal is open, and the phone layout filters inline instead.
-    if (!isMobile) {
-        TextInputModal(
-            isVisible = showSourceFilterDialog,
-            title = stringResource(R.string.stream_filter_sources),
-            hint = stringResource(R.string.stream_filter_hint),
-            initialValue = sourceQuery,
-            onConfirm = { value ->
-                sourceQuery = value
-                showSourceFilterDialog = false
-            },
-            onCancel = { showSourceFilterDialog = false }
-        )
-    }
 }
 }
 
@@ -1102,8 +1088,8 @@ private fun OledSourceSelectorTv(
     focusedFilterIndex: Int,
     filterFocused: Boolean,
     filterQuery: String,
-    onOpenFilter: () -> Unit,
-    onClearFilter: () -> Unit,
+    onToggleAudioLatino: () -> Unit,
+    hiddenLargeCount: Int,
     tabLabels: List<String>,
     tabKeys: List<String>,
     selectedTabIndex: Int,
@@ -1234,16 +1220,15 @@ private fun OledSourceSelectorTv(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // Filter by name ("lat" for Latino audio). The pill opens the TV text-input modal,
-            // because Compose text fields do not drive the D-pad/IME ownership this picker uses.
+            // One-press filter for Latino audio releases.
             if (streams.isNotEmpty()) {
                 SourceFilterBar(
                     query = filterQuery,
-                    isFocused = filterFocused,
+                    audioLatinoFocused = filterFocused,
+                    onToggleAudioLatino = onToggleAudioLatino,
+                    hiddenLargeCount = hiddenLargeCount,
                     shownCount = flatPresentations.size,
-                    totalCount = sourceCount,
-                    onOpen = onOpenFilter,
-                    onClear = onClearFilter
+                    totalCount = sourceCount
                 )
                 Spacer(modifier = Modifier.height(10.dp))
             }
@@ -1558,6 +1543,26 @@ private fun sourceFilterMatches(presentation: SourcePresentation, selectedFilter
  */
 internal fun sourceMatchesQuery(stream: StreamSource, query: String): Boolean =
     sourceMatchesTokens(stream, sourceQueryTokens(query))
+
+/** The name filter the Audio Latino shortcut applies; Latino releases are tagged LAT or LATINO. */
+internal const val AUDIO_LATINO_QUERY = "lat"
+
+internal fun isAudioLatinoQuery(query: String): Boolean =
+    query.trim().equals(AUDIO_LATINO_QUERY, ignoreCase = true)
+
+/** Sources above this size cannot be streamed and are left out of the list. */
+internal const val SOURCE_SIZE_LIMIT_BYTES =
+    com.arflix.tv.ui.screens.details.MAX_STREAMABLE_SOURCE_BYTES
+
+/** A source with no known size is kept: there is nothing to judge it by. */
+internal fun sourceWithinSizeLimit(stream: StreamSource, limitBytes: Long = SOURCE_SIZE_LIMIT_BYTES): Boolean {
+    val bytes = getSizeBytes(stream)
+    return bytes <= 0L || bytes <= limitBytes
+}
+
+/** Audio Latino is a toggle: it applies its filter, and clears it when it is already applied. */
+internal fun toggleAudioLatinoQuery(query: String): String =
+    if (isAudioLatinoQuery(query)) "" else AUDIO_LATINO_QUERY
 
 private fun sourceQueryTokens(query: String): List<String> {
     if (query.isBlank()) return emptyList()
@@ -2145,55 +2150,30 @@ private fun SourceFilterChip(
 }
 
 /**
- * TV entry point for the name filter. It is a pill rather than a real text field because the
- * picker owns D-pad focus; selecting it opens [TextInputModal] with the native TV keyboard.
+ * The source list's filter row: the Audio Latino toggle, how many sources it leaves while it
+ * is on, and how many sources were left out for being over 20 GB. There is no text entry; the
+ * picker owns D-pad focus, so the button's focused state is passed in.
  */
 @Composable
 private fun SourceFilterBar(
     query: String,
-    isFocused: Boolean,
+    audioLatinoFocused: Boolean,
+    onToggleAudioLatino: () -> Unit,
+    hiddenLargeCount: Int,
     shownCount: Int,
-    totalCount: Int,
-    onOpen: () -> Unit,
-    onClear: () -> Unit
+    totalCount: Int
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(18.dp))
-                .background(if (isFocused) Color.White.copy(alpha = 0.16f) else OledPanel)
-                .border(
-                    width = if (isFocused) 2.dp else 1.dp,
-                    color = if (isFocused) Pink else OledMutedBorder,
-                    shape = RoundedCornerShape(18.dp)
-                )
-                .clickable { onOpen() }
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = null,
-                tint = if (query.isBlank()) OledMutedText else Pink,
-                modifier = Modifier.size(15.dp)
-            )
-            Text(
-                text = query.ifBlank { stringResource(R.string.stream_filter_sources) },
-                style = ArflixTypography.caption.copy(
-                    fontSize = 12.sp,
-                    fontWeight = if (query.isBlank()) FontWeight.SemiBold else FontWeight.Bold
-                ),
-                color = if (query.isBlank()) OledMutedText else TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
+        SourceToggleChip(
+            label = stringResource(R.string.stream_filter_audio_latino),
+            isActive = isAudioLatinoQuery(query),
+            isFocused = audioLatinoFocused,
+            onClick = onToggleAudioLatino
+        )
         if (query.isNotBlank()) {
             Text(
                 text = stringResource(R.string.stream_filter_showing, shownCount, totalCount),
@@ -2201,94 +2181,50 @@ private fun SourceFilterBar(
                 color = OledMutedText,
                 maxLines = 1
             )
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(OledPanel)
-                    .border(1.dp, OledMutedBorder, CircleShape)
-                    .clickable { onClear() }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Clear,
-                    contentDescription = stringResource(R.string.stream_filter_clear),
-                    tint = OledMutedText,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
+        }
+        if (hiddenLargeCount > 0) {
+            Text(
+                text = stringResource(R.string.stream_filter_large_hidden, hiddenLargeCount),
+                style = ArflixTypography.caption.copy(fontSize = 12.sp),
+                color = OledMutedText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
 
-/**
- * Phone/tablet counterpart of [SourceFilterBar]: a real inline field, because touch devices have
- * no D-pad focus graph to fight over and expect to type straight into the list.
- */
+/** A filter that one press turns on and the next press turns off. */
 @Composable
-private fun MobileSourceFilterField(
-    query: String,
-    shownCount: Int,
-    totalCount: Int,
-    onQueryChange: (String) -> Unit
+private fun SourceToggleChip(
+    label: String,
+    isActive: Boolean,
+    isFocused: Boolean,
+    onClick: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color.White.copy(alpha = 0.08f))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = null,
-                tint = TextSecondary,
-                modifier = Modifier.size(16.dp)
-            )
-            Box(modifier = Modifier.weight(1f)) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.stream_filter_hint),
-                        style = ArflixTypography.caption.copy(fontSize = 13.sp),
-                        color = TextSecondary.copy(alpha = 0.7f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+    val shape = RoundedCornerShape(18.dp)
+    Text(
+        text = label,
+        style = ArflixTypography.caption.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+        color = if (isActive) Color.Black else TextPrimary,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(shape)
+            .background(
+                when {
+                    isActive -> Color.White
+                    isFocused -> Color.White.copy(alpha = 0.16f)
+                    else -> OledPanel
                 }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = ArflixTypography.caption.copy(fontSize = 13.sp, color = TextPrimary),
-                    cursorBrush = SolidColor(Pink),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            if (query.isNotEmpty()) {
-                Icon(
-                    imageVector = Icons.Default.Clear,
-                    contentDescription = stringResource(R.string.stream_filter_clear),
-                    tint = TextSecondary,
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clickable { onQueryChange("") }
-                )
-            }
-        }
-        if (query.isNotBlank()) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.stream_filter_showing, shownCount, totalCount),
-                style = ArflixTypography.caption.copy(fontSize = 11.sp),
-                color = TextSecondary,
-                maxLines = 1
             )
-        }
-    }
+            .border(
+                width = if (isFocused) 2.dp else 1.dp,
+                color = if (isFocused) Pink else OledMutedBorder,
+                shape = shape
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    )
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)

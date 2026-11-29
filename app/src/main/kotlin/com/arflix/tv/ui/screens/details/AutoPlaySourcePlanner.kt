@@ -48,9 +48,15 @@ internal fun qualityScoreForAutoPlay(stream: StreamSource): Int {
     }
 }
 
+/** Files above this size do not stream; the source list hides them and autoplay skips them. */
+internal const val MAX_STREAMABLE_SOURCE_BYTES = 20L * 1024 * 1024 * 1024
+
 internal fun matchesAutoplayLimits(stream: StreamSource, minimumQuality: Int, limits: AutoplayLimits): Boolean {
     // Never picked on its own: playing it only shows the addon's "downloading" video.
     if (isAwaitingDebridDownload(stream)) return false
+    if (maxOf(autoPlaySizeBytes(stream), stream.behaviorHints?.videoSize ?: 0L) > MAX_STREAMABLE_SOURCE_BYTES) {
+        return false
+    }
     val quality = qualityScoreForAutoPlay(stream)
     if (quality < minimumQuality) return false
     if (limits.qualityScore != Int.MAX_VALUE && (quality == 0 || quality > limits.qualityScore)) return false

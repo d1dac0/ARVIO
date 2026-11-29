@@ -5,6 +5,7 @@ import com.arflix.tv.data.model.StreamSource
 import com.arflix.tv.ui.screens.player.eligiblePlayerAutoplayStreams
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -32,11 +33,20 @@ class AutoPlaySourcePlannerTest {
     @Test
     fun `best autoplay uses visible size string between same quality sources`() {
         val smaller4k = stream(source = "Movie 2160p", quality = "4K", size = "8 GB")
-        val bigger4k = stream(source = "Movie 2160p REMUX", quality = "4K", size = "52 GB")
+        val bigger4k = stream(source = "Movie 2160p REMUX", quality = "4K", size = "18 GB")
 
         val selected = bestAutoPlayStream(listOf(smaller4k, bigger4k), minQualityScore = 0)
 
         assertEquals(bigger4k, selected)
+    }
+
+    @Test
+    fun `autoplay never picks a source over 20 GB`() {
+        val streamable = stream(source = "Movie 2160p", quality = "4K", size = "8 GB")
+        val tooBig = stream(source = "Movie 2160p REMUX", quality = "4K", size = "52 GB")
+
+        assertEquals(streamable, bestAutoPlayStream(listOf(streamable, tooBig), minQualityScore = 0))
+        assertNull(bestAutoPlayStream(listOf(tooBig), minQualityScore = 0))
     }
 
     @Test

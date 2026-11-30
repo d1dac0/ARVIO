@@ -770,7 +770,9 @@ private fun NetflixMetaLine(item: MediaItem, fontSize: Int) {
     // never waited for: it joins the end of the line when it arrives, so nothing else moves.
     // Kept per title, so it doesn't flicker away when a later copy of the item lacks it.
     var imdbRating by remember(item.id, item.mediaType) { mutableStateOf("") }
-    LaunchedEffect(item.imdbRating) {
+    // Keyed on the title too: the reset above happens per title, so two titles in a row with
+    // the same rating (common in a row sorted by rating) must still re-read it.
+    LaunchedEffect(item.id, item.mediaType, item.imdbRating) {
         if (parseRatingValue(item.imdbRating) > 0f) imdbRating = item.imdbRating
     }
     Row(verticalAlignment = Alignment.CenterVertically) {

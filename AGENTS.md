@@ -75,8 +75,8 @@ $env:GRADLE_USER_HOME = Join-Path (Get-Location) '.gradle\user-home'
   commits pushed to `main` so they close automatically.
 - `Deploy Web App` is disabled on the fork: it triggers on `strings.xml` changes and would fail
   without Netlify credentials. Leave it disabled.
-- The `Build Check` workflow's `signed-apk` job needs upstream's release secrets (Supabase, TMDB,
-  Trakt, keystore) and fails here when they are not set; the compile/test job still works.
+- `Build Check` compiles and tests the sideload debug build. `Fork release` builds and verifies
+  the signed APKs used by the fork's update channel.
 - `Actionlint` runs shellcheck over workflow run blocks with `fail-on-error: true`, so new
   workflows must be shellcheck-clean.
 

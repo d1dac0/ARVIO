@@ -802,10 +802,9 @@ fun PosterCard(
 }
 
 /**
- * Wide focused card that shows backdrop art and plays the trailer inline.
+ * Wide focused card that shows backdrop art.
  * Used in TV card rows: the focused item expands to this wider landscape format
- * while other items in the row keep their normal width. The trailer starts
- * after [trailerDelayMs] (same setting as the hero backdrop trailer).
+ * while other items in the row keep their normal width.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -814,13 +813,9 @@ fun FeaturedMediaCard(
     item: MediaItem,
     width: Dp,
     height: Dp,
-    trailerKey: String?,
-    trailerDelayMs: Long,
-    trailerVolume: Float,
     onClick: () -> Unit,
     // The expanded size, so the artwork size does not change while [width] animates.
     artworkWidth: Dp = width,
-    autoplayNotBeforeMs: Long? = null,
 ) {
     val density = LocalDensity.current
     val imageUrl = remember(item.backdrop, item.image, artworkWidth, density) {
@@ -835,14 +830,6 @@ fun FeaturedMediaCard(
     }
 
     val shape = rememberArvioCardShape(ArvioSkin.radius.md)
-    // Remaining focus delay, fixed when the card opens so recompositions don't restart it.
-    val startDelayMs = remember(item.id, item.mediaType, trailerKey) {
-        autoplayNotBeforeMs?.let { (it - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L) }
-            ?: trailerDelayMs
-    }
-    // The player is mounted only once expansion has reached its final size.
-    val expanded = kotlin.math.abs(width.value - artworkWidth.value) < 0.5f
-
     ArvioFocusableSurface(
         modifier = Modifier.size(width, height).testTag("home_trailer_card_${item.mediaType}_${item.id}"),
         shape = shape,
@@ -864,15 +851,7 @@ fun FeaturedMediaCard(
                 modifier = Modifier.fillMaxSize()
             )
         }
-        if (trailerKey != null && expanded) {
-            TrailerPlayer(
-                youtubeKey = trailerKey,
-                delayMs = startDelayMs,
-                volume = trailerVolume,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-        // Bottom gradient so title text is readable over the backdrop/trailer
+        // Bottom gradient so title text is readable over the backdrop
         Box(
             modifier = Modifier
                 .fillMaxSize()

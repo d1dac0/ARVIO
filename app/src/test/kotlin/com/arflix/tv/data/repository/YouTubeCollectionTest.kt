@@ -25,15 +25,11 @@ class YouTubeCollectionTest {
     }
 
     @Test
-    fun `resolved streams retain split audio even without a muxed fallback`() {
-        val source = com.arflix.tv.data.api.TrailerPlaybackSource("https://video.test/v", "https://video.test/a")
-        val resolved = YouTubeCollection.resolve(YouTubeCollection.stream("abcDEF12_-x"), source)
-        assertEquals(source.videoUrl, resolved.url)
-        assertEquals(source.audioUrl, resolved.youTubeAudioUrl)
-        assertNull(resolved.youTubeFallbackUrl)
-        val muxed = YouTubeCollection.resolve(resolved, source.copy(audioUrl = null, fallbackVideoUrl = "https://video.test/fallback"))
-        assertNull(muxed.youTubeAudioUrl)
-        assertEquals("https://video.test/fallback", muxed.youTubeFallbackUrl)
+    fun `only marked stream URLs open collection videos`() {
+        val id = "abcDEF12_-x"
+        assertEquals(id, YouTubeCollection.videoIdFromStreamMarker(YouTubeCollection.stream(id).url.orEmpty()))
+        assertNull(YouTubeCollection.videoIdFromStreamMarker(id))
+        assertNull(YouTubeCollection.videoIdFromStreamMarker("arvio-youtube://not-a-video-id"))
     }
 
     @Test

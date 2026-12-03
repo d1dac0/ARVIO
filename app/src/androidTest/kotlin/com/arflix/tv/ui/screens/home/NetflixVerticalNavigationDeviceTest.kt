@@ -95,7 +95,7 @@ class NetflixVerticalNavigationDeviceTest {
                     onNavigateToSearch = {}, onNavigateToWatchlist = {}, onNavigateToTv = { _, _ -> },
                     onNavigateToSettings = {}, onSwitchProfile = {}, onExitApp = {},
                     onOpenContextMenu = { _, _ -> },
-                    netflix = NetflixHomeContent(MediaItem(9001, "Billboard"), null, null, null, null, 0, 0f)
+                    netflix = NetflixHomeContent(MediaItem(9001, "Billboard"), null, null)
                 )
             }
         }

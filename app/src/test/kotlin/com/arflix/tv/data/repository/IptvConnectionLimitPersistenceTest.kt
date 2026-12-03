@@ -305,7 +305,7 @@ class IptvConnectionLimitPersistenceTest {
         coEvery { iptv.resolveStalkerVodStreamUrl(any()) } returns direct
         val streams = StreamRepository(
             context(), mockk(relaxed = true), OkHttpClient(), mockk(relaxed = true), mockk(relaxed = true), iptv,
-            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true)
+            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true)
         )
         val resolved = streams.resolveStreamForPlayback(stalkerVod(StalkerVodLink.buildMarker("stalker1", "cmd")!!))
         assertEquals(direct, resolved?.url)

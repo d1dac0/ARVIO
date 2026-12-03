@@ -50,7 +50,6 @@ class HomeWatchedBadgeDeviceTest {
                 FeaturedMediaCard(
                     item = MediaItem(902, "A long watched movie title that must leave room for the tick", isWatched = watched.value),
                     width = 360.dp, height = 202.5.dp, trailerKey = null,
-                    trailerDelayMs = 0L, trailerVolume = 0f, onClick = {}
                 )
             }
         }
@@ -74,7 +73,7 @@ class HomeWatchedBadgeDeviceTest {
                     onNavigateToSearch = {}, onNavigateToWatchlist = {}, onNavigateToTv = { _, _ -> },
                     onNavigateToSettings = {}, onSwitchProfile = {}, onExitApp = {},
                     onOpenContextMenu = { _, _ -> },
-                    netflix = NetflixHomeContent(null, null, null, null, null, 0, 0f)
+                    netflix = NetflixHomeContent(null, null, null)
                 )
             }
         }

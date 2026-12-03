@@ -88,7 +88,7 @@ class StreamRepositoryAddonMutationTest {
         repository = StreamRepository(
             RuntimeEnvironment.getApplication(), api, mockk(relaxed = true), profiles,
             mockk(relaxed = true), mockk(relaxed = true), httpRuntime, mockk(relaxed = true),
-            CloudSyncInvalidationBus(), mockk(relaxed = true), mockk(relaxed = true)
+            CloudSyncInvalidationBus(), mockk(relaxed = true)
         )
     }
 

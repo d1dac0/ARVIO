@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants.PlayerState
 import com.arflix.tv.BuildConfig
 import com.arflix.tv.data.api.TmdbApi
 import com.arflix.tv.data.model.Addon
@@ -745,6 +746,37 @@ class PlayerViewModel @Inject constructor(
         audioSyncInstance?.release()
         audioSyncInstance = null
         super.onCleared()
+    }
+
+    internal fun prepareYouTubeCollectionPlayback(mediaType: MediaType, mediaId: Int, videoId: String) {
+        currentMediaType = mediaType
+        currentMediaId = mediaId
+        val card = mediaRepository.getCachedItem(mediaType, mediaId)
+        currentTitle = card?.title.orEmpty()
+        currentItemTitle = currentTitle
+        currentPoster = card?.image
+        currentBackdrop = card?.backdrop
+        playbackSessionStartTime = System.currentTimeMillis()
+        _uiState.update { it.copy(selectedStream = YouTubeCollection.stream(videoId)) }
+    }
+
+    internal fun saveYouTubeCollectionProgress(
+        positionSeconds: Float,
+        durationSeconds: Float,
+        state: PlayerState,
+        closing: Boolean
+    ) {
+        if (currentMediaId == 0 || !positionSeconds.isFinite() || !durationSeconds.isFinite() || durationSeconds <= 0f) return
+        val position = positionSeconds.coerceIn(0f, durationSeconds)
+        val ended = state == PlayerState.ENDED
+        saveProgress(
+            position = (position * 1000).toLong(),
+            duration = (durationSeconds * 1000).toLong(),
+            progressPercent = if (ended) 100 else (position / durationSeconds * 100).toInt(),
+            isPlaying = !closing && state == PlayerState.PLAYING,
+            playbackState = if (ended) Player.STATE_ENDED else Player.STATE_READY,
+            closing = closing
+        )
     }
 
     fun loadMedia(

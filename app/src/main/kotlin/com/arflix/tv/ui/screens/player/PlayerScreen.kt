@@ -354,7 +354,7 @@ fun PlayerScreen(
     val youtubeKey = streamUrl?.let(YouTubeCollection::videoIdFromStreamMarker)
         ?: YouTubeCollection.videoIdFromMetaId(imdbId)
     if (youtubeKey != null) {
-        YouTubeTrailerModal(youtubeKey, startPositionMs = startPositionMs ?: 0L, onClose = onBack)
+        YouTubeCollectionPlayer(mediaType, mediaId, youtubeKey, startPositionMs, viewModel, onBack)
         return
     }
     PlayerScreenContent(
@@ -364,6 +364,26 @@ fun PlayerScreen(
             preferredBingeGroup, startPositionMs, isLiveStream, iptvSourceId, onBack, onPlayNext
         ),
         viewModel = viewModel
+    )
+}
+
+@Composable
+private fun YouTubeCollectionPlayer(
+    mediaType: MediaType,
+    mediaId: Int,
+    videoId: String,
+    startPositionMs: Long?,
+    viewModel: PlayerViewModel,
+    onBack: () -> Unit
+) {
+    LaunchedEffect(mediaType, mediaId, videoId) {
+        viewModel.prepareYouTubeCollectionPlayback(mediaType, mediaId, videoId)
+    }
+    YouTubeTrailerModal(
+        youtubeKey = videoId,
+        startPositionMs = startPositionMs ?: 0L,
+        onProgress = viewModel::saveYouTubeCollectionProgress,
+        onClose = onBack
     )
 }
 

@@ -358,6 +358,7 @@ fun YouTubeTrailerModal(
     soundEnabled: Boolean = true,
     startPositionMs: Long = 0L,
     onPlaybackStateChanged: (PlayerConstants.PlayerState) -> Unit = {},
+    onProgress: (Float, Float, PlayerConstants.PlayerState, Boolean) -> Unit = { _, _, _, _ -> },
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -385,6 +386,9 @@ fun YouTubeTrailerModal(
     KeepScreenOn(active = isPlaying)
     var currentSecond by remember { mutableFloatStateOf(0f) }
     var duration by remember { mutableFloatStateOf(0f) }
+    var playbackState by remember(youtubeKey) { mutableStateOf(PlayerConstants.PlayerState.UNSTARTED) }
+    var lastProgressSecond by remember(youtubeKey) { mutableFloatStateOf(0f) }
+    val reportProgress by rememberUpdatedState(onProgress)
     // New video cued into the persistent player: drop stale progress and
     // playback state until the player's own callbacks repopulate.
     LaunchedEffect(youtubeKey) {
@@ -487,7 +491,11 @@ fun YouTubeTrailerModal(
                         playbackLifecycle.requestStart()
                     },
                     onStateChange = { state ->
+                        playbackState = state
                         onPlaybackStateChanged(state)
+                        if (state == PlayerConstants.PlayerState.PAUSED || state == PlayerConstants.PlayerState.ENDED) {
+                            reportProgress(currentSecond, duration, state, false)
+                        }
                         when (state) {
                             PlayerConstants.PlayerState.PLAYING -> {
                                 playbackLifecycle.onPlaying()
@@ -507,7 +515,15 @@ fun YouTubeTrailerModal(
                             else -> {}
                         }
                     },
-                    onSecond = { currentSecond = it },
+                    onSecond = { second ->
+                        currentSecond = second
+                        if (playbackState == PlayerConstants.PlayerState.PLAYING &&
+                            kotlin.math.abs(second - lastProgressSecond) >= 5f
+                        ) {
+                            lastProgressSecond = second
+                            reportProgress(second, duration, playbackState, false)
+                        }
+                    },
                     onDuration = { duration = it },
                     onError = { playbackError = true },
                     onReleased = { activePlayer = null; nativePlayerView = null }
@@ -729,6 +745,9 @@ fun YouTubeTrailerModal(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            if (currentSecond > 0f && playbackState != PlayerConstants.PlayerState.ENDED) {
+                reportProgress(currentSecond, duration, playbackState, true)
+            }
             latestActivePlayer?.pause()
         }
     }

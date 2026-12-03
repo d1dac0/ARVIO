@@ -2,7 +2,6 @@ package com.arflix.tv.data.repository
 
 import com.arflix.tv.data.model.StreamSource
 import com.arflix.tv.data.model.Profile
-import com.arflix.tv.data.api.TrailerPlaybackSource
 import com.arflix.tv.util.PinUtil
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -16,8 +15,7 @@ import java.util.Locale
  * The row is a [com.arflix.tv.data.model.CatalogSourceType.YOUTUBE] catalog whose sourceRef
  * holds the videos as `youtube:[{"id":..,"title":..}]`. Each video becomes a native addon item
  * (see AddonNativeCatalog) whose id is `ytv:<videoId>`; stream lookup answers that id with one
- * [STREAM_MARKER] source, which is exchanged for a playable googlevideo URL only at playback
- * time, because those URLs expire.
+ * [STREAM_MARKER] source, which opens the embedded YouTube player.
  */
 internal object YouTubeCollection {
     const val ADDON_ID = "arvio_youtube"
@@ -59,12 +57,6 @@ internal object YouTubeCollection {
     fun canAddToProfile(profile: Profile?, parentPin: String?): Boolean =
         profile?.isKidsProfile != true || PinUtil.verifyPin(parentPin.orEmpty(), profile.parentPin)
 
-    fun resolve(stream: StreamSource, source: TrailerPlaybackSource): StreamSource = stream.copy(
-        url = source.videoUrl,
-        youTubeAudioUrl = source.audioUrl?.takeIf { it.isNotBlank() },
-        youTubeFallbackUrl = source.fallbackVideoUrl?.takeIf { it.isNotBlank() }
-    )
-
     fun decode(sourceRef: String?): List<Video> {
         val json = sourceRef?.takeIf { it.startsWith(SOURCE_REF_PREFIX) }?.removePrefix(SOURCE_REF_PREFIX)
             ?: return emptyList()
@@ -89,7 +81,7 @@ internal object YouTubeCollection {
 
     fun watchUrl(videoId: String): String = "https://www.youtube.com/watch?v=$videoId"
 
-    /** The single source a collection video offers; [isStreamMarker] URLs resolve at playback. */
+    /** The single source a collection video offers; [isStreamMarker] URLs identify videos for the embedded player. */
     fun stream(videoId: String): StreamSource = StreamSource(
         source = ADDON_NAME,
         addonName = ADDON_NAME,
@@ -102,5 +94,5 @@ internal object YouTubeCollection {
     fun isStreamMarker(url: String?): Boolean = url?.startsWith(STREAM_MARKER) == true
 
     fun videoIdFromStreamMarker(url: String): String? =
-        url.removePrefix(STREAM_MARKER).takeIf { VIDEO_ID.matches(it) }
+        url.takeIf(::isStreamMarker)?.removePrefix(STREAM_MARKER)?.takeIf { VIDEO_ID.matches(it) }
 }

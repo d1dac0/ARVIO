@@ -2,6 +2,8 @@
 
 package com.arflix.tv.ui.screens.player
 
+import com.arflix.tv.data.repository.YouTubeCollection
+import com.arflix.tv.ui.components.YouTubeTrailerModal
 import com.arflix.tv.ui.screens.player.mobile.ArvioMobilePlayer
 import com.arflix.tv.ui.screens.player.mobile.MobileIconButton
 import androidx.compose.ui.platform.testTag
@@ -349,6 +351,12 @@ fun PlayerScreen(
     onBack: () -> Unit = {},
     onPlayNext: (EpisodeIdentity, String?, String?, String?) -> Unit = { _, _, _, _ -> }
 ) {
+    val youtubeKey = streamUrl?.let(YouTubeCollection::videoIdFromStreamMarker)
+        ?: YouTubeCollection.videoIdFromMetaId(imdbId)
+    if (youtubeKey != null) {
+        YouTubeTrailerModal(youtubeKey, startPositionMs = startPositionMs ?: 0L, onClose = onBack)
+        return
+    }
     PlayerScreenContent(
         args = PlayerScreenArgs(
             mediaType, mediaId, seasonNumber, episodeNumber, tmdbSeasonNumber, tmdbEpisodeNumber,
@@ -2857,10 +2865,6 @@ private fun PlayerScreenContent(args: PlayerScreenArgs, viewModel: PlayerViewMod
                 return@LaunchedEffect
             }
             val mediaSource: MediaSource = when {
-                latestUiState.selectedStream?.addonId == com.arflix.tv.data.repository.YouTubeCollection.ADDON_ID ->
-                    youTubeCollectionMediaSource(
-                        context, audioTapExtractorsFactory, mediaItem, latestUiState.selectedStream?.youTubeAudioUrl
-                    )
                 iptvVodSession != null -> iptvVodMediaSources.create(
                     iptvVodSession, baseRequestHeaders + streamHeaders, mediaItem,
                     isHlsStream, isDashStream, hasSidecars = preloadedSubtitleConfigs.isNotEmpty(),
@@ -7173,33 +7177,6 @@ private fun formatFileSize(bytes: Long): String {
         bytes >= 1024 -> String.format("%.0f KB", bytes / 1024.0)
         else -> "$bytes B"
     }
-}
-
-/**
- * A YouTube collection video: its video URL, merged with the separate audio track when the
- * stream has one. Kept out of [PlayerScreen] on purpose: R8 miscompiles that method once it
- * grows (a dropped register move makes ART reject the class with a VerifyError in release
- * builds only; see settings.gradle.kts). Add new playback branches as functions like this one.
- */
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-private fun youTubeCollectionMediaSource(
-    context: Context,
-    extractorsFactory: androidx.media3.extractor.ExtractorsFactory,
-    mediaItem: MediaItem,
-    audioUrl: String?
-): MediaSource {
-    val factory = DefaultMediaSourceFactory(context, extractorsFactory)
-        .setDataSourceFactory(if (!audioUrl.isNullOrBlank()) {
-            com.arflix.tv.data.api.YoutubeChunkedDataSourceFactory()
-        } else {
-            androidx.media3.datasource.DefaultHttpDataSource.Factory()
-                .setUserAgent(com.arflix.tv.data.api.YOUTUBE_TRAILER_USER_AGENT)
-        })
-    val videoSource = factory.createMediaSource(mediaItem)
-    if (audioUrl.isNullOrBlank()) return videoSource
-    return androidx.media3.exoplayer.source.MergingMediaSource(
-        videoSource, factory.createMediaSource(MediaItem.fromUri(audioUrl))
-    )
 }
 
 private fun detectAudioCodecLabel(codec: String?, trackLabel: String?): String? {

@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -115,7 +114,6 @@ import com.arflix.tv.data.model.isPortrait
 import com.arflix.tv.ui.components.AppTopBarHeight
 import com.arflix.tv.ui.components.CardLayoutMode
 import com.arflix.tv.ui.components.CardClearLogo
-import com.arflix.tv.ui.components.TrailerPlayer
 import com.arflix.tv.ui.components.WatchedBadge
 import com.arflix.tv.ui.components.MediaCard
 import com.arflix.tv.ui.components.rememberCatalogueRowLayoutMode
@@ -145,12 +143,8 @@ private const val NETFLIX_RESTING_HEADING_SCALE = 17f / 20f
 internal data class NetflixHomeContent(
     val billboardItem: MediaItem?,
     val billboardLogoUrl: String?,
-    val billboardTrailerKey: String?,
     /** The ViewModel hero: the focused card with its loaded details (overview, runtime...). */
     val featuredItem: MediaItem?,
-    val cardTrailerKey: String?,
-    val cardTrailerDelayMs: Long,
-    val trailerVolume: Float,
     /** The ViewModel hero's overview; for a channel, the programme on air. */
     val featuredOverview: String? = null,
     /**
@@ -418,9 +412,6 @@ internal fun NetflixTvHomeRowsLayer(
                     NetflixBillboard(
                         item = netflix.billboardItem,
                         logoUrl = netflix.billboardLogoUrl,
-                        trailerKey = netflix.billboardTrailerKey,
-                        trailerVolume = netflix.trailerVolume,
-                        autoplayEnabled = focusState.isHeroFocused,
                         isFocused = focusState.isHeroFocused && !focusState.isSidebarFocused,
                         focusedButton = focusState.heroButtonIndex,
                         horizontalPadding = contentStartPadding,
@@ -511,9 +502,6 @@ internal fun NetflixTvHomeRowsLayer(
                             featuredItem = netflix.featuredItem,
                             featuredOverview = netflix.featuredOverview,
                             onChannelCardPlaced = onChannelCardPlaced,
-                            trailerKey = if (rowIsFocused) netflix.cardTrailerKey else null,
-                            trailerDelayMs = netflix.cardTrailerDelayMs,
-                            trailerVolume = netflix.trailerVolume,
                             onLoadMore = onRowLoadMore,
                             onViewAll = onRowViewAll,
                             onItemClick = onItemClick
@@ -550,9 +538,6 @@ private fun netflixRowIsSpecial(category: Category, isSpecialItem: (MediaItem) -
 private fun NetflixBillboard(
     item: MediaItem?,
     logoUrl: String?,
-    trailerKey: String?,
-    trailerVolume: Float,
-    autoplayEnabled: Boolean,
     isFocused: Boolean,
     focusedButton: Int,
     horizontalPadding: Dp,
@@ -577,7 +562,7 @@ private fun NetflixBillboard(
                 .background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
-            // The trailer and artwork fill the width at 16:9; the billboard crops them.
+            // Size the backdrop request for the billboard.
             val mediaWidth = maxWidth
             val mediaHeight = maxOf(maxHeight, maxWidth * (9f / 16f))
             val backdropRequest = remember(item?.backdrop, item?.image, mediaWidth, mediaHeight) {
@@ -601,15 +586,6 @@ private fun NetflixBillboard(
                     modifier = Modifier.fillMaxSize()
                 )
             }
-            if (autoplayEnabled) {
-                TrailerPlayer(
-                    youtubeKey = trailerKey,
-                    delayMs = NETFLIX_RAIL_MORPH_MS.toLong(),
-                    volume = trailerVolume,
-                    modifier = Modifier.requiredSize(mediaWidth, mediaHeight)
-                )
-            }
-
             if (item != null) {
                 val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
                 Box(
@@ -836,9 +812,6 @@ private fun NetflixContentRow(
     featuredItem: MediaItem?,
     featuredOverview: String?,
     onChannelCardPlaced: (LayoutCoordinates) -> Unit,
-    trailerKey: String?,
-    trailerDelayMs: Long,
-    trailerVolume: Float,
     onLoadMore: () -> Unit,
     onViewAll: () -> Unit,
     onItemClick: (MediaItem) -> Unit
@@ -992,9 +965,6 @@ private fun NetflixContentRow(
                                 height = cardHeight,
                                 showProgress = isContinueWatching,
                                 showImdbRating = false,
-                                trailerKey = trailerKey,
-                                trailerDelayMs = trailerDelayMs,
-                                trailerVolume = trailerVolume,
                                 // A row held expanded while it leaves must not move the channel preview.
                                 onChannelCardPlaced = if (isCurrentRow) onChannelCardPlaced else { _ -> },
                                 artworkPainter = artwork
@@ -1201,9 +1171,6 @@ private fun NetflixFeaturedCard(
     height: Dp,
     showProgress: Boolean,
     showImdbRating: Boolean,
-    trailerKey: String?,
-    trailerDelayMs: Long,
-    trailerVolume: Float,
     onChannelCardPlaced: (LayoutCoordinates) -> Unit = {},
     artworkPainter: Painter? = null
 ) {
@@ -1213,7 +1180,6 @@ private fun NetflixFeaturedCard(
         NetflixChannelCard(item, width, height, onChannelCardPlaced)
         return
     }
-    val focusedAtMs = remember(item.id, item.mediaType) { SystemClock.elapsedRealtime() }
     val imageRequest = remember(item.backdrop, item.image, width, height, artworkPainter != null) {
         if (artworkPainter != null) return@remember null
         (item.backdrop ?: item.image).takeIf { it.isNotBlank() }?.let { url ->
@@ -1235,10 +1201,6 @@ private fun NetflixFeaturedCard(
             .background(Color.Black)
             .testTag("netflix_card_${item.mediaType}_${item.id}")
     ) {
-        // Remaining focus delay, fixed when the card opens so recompositions don't restart it.
-        val startDelayMs = remember(item.id, item.mediaType, trailerKey) {
-            (focusedAtMs + trailerDelayMs.coerceAtLeast(500L) - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
-        }
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize()) {
                 if (artworkPainter != null) {
@@ -1248,14 +1210,6 @@ private fun NetflixFeaturedCard(
                         model = imageRequest,
                         contentDescription = item.title,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                if (trailerKey != null) {
-                    TrailerPlayer(
-                        youtubeKey = trailerKey,
-                        delayMs = startDelayMs,
-                        volume = trailerVolume,
                         modifier = Modifier.fillMaxSize()
                     )
                 }

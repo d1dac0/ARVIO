@@ -149,7 +149,6 @@ import com.arflix.tv.ui.components.FeaturedMediaCard
 import com.arflix.tv.ui.components.movieGenreNameRes
 import com.arflix.tv.ui.components.tvGenreNameRes
 import com.arflix.tv.ui.components.MediaCard as ArvioMediaCard
-import com.arflix.tv.ui.components.TrailerPlayer
 import com.arflix.tv.ui.components.CardLayoutMode
 import com.arflix.tv.ui.components.AppTopBar
 import com.arflix.tv.ui.components.AppTopBarContentTopInset
@@ -212,7 +211,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 import dagger.hilt.android.EntryPointAccessors
-import com.arflix.tv.ui.components.TrailerPlayerEntryPoint
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.abs
@@ -1111,12 +1109,6 @@ fun HomeScreen(
         }
     }
 
-    val billboardTrailerKey = uiState.heroTrailerKey.takeIf {
-        // Only while the billboard itself has focus: the top bar above it stops the trailer.
-        netflixHome && uiState.trailerAutoPlay && !homeOverlayOpen && focusState.isHeroFocused &&
-            !focusState.isSidebarFocused && billboardItem != null && uiState.heroItem.isSameHomeHero(billboardItem)
-    }
-
     BackHandler(enabled = showContextMenu) {
         showContextMenu = false
         contextMenuItem = null
@@ -1296,9 +1288,6 @@ fun HomeScreen(
         if (viewModel.getIptvStreamUrl(item.id) == null) viewModel.resolveIptvChannels(listOf(item))
     }
 
-    var isTrailerPlaying by remember { mutableStateOf(false) }
-    var trailerSuppressed by remember { mutableStateOf(false) }
-    LaunchedEffect(displayHeroItem?.id) { trailerSuppressed = false }
     // derivedStateOf: these change only when focus crosses into another kind of row.
     val heroRowIsContinueWatching by remember(displayCategories) {
         derivedStateOf { displayCategories.getOrNull(focusState.currentRowIndex)?.id == "continue_watching" }
@@ -1503,17 +1492,6 @@ fun HomeScreen(
                     )
                 }
 
-                // YouTube trailer auto-play — on TV, trailer plays inside the focused card instead
-                if ((isMobile || !uiState.trailerInCards || heroRowIsPoster) && heroVideoUrl == null && uiState.trailerAutoPlay && !trailerSuppressed && !heroRowIsContinueWatching) {
-                    TrailerPlayer(
-                        youtubeKey = uiState.heroTrailerKey,
-                        delayMs = uiState.trailerDelaySeconds * 1000L,
-                        volume = if (uiState.trailerSoundEnabled) 1f else 0f,
-                        onPlayingChanged = { playing -> isTrailerPlaying = playing },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
                 // === SCRIM SYSTEM ===
                 Box(
                     modifier = Modifier
@@ -1622,8 +1600,6 @@ fun HomeScreen(
             fastScrollThresholdMs = fastScrollThresholdMs,
             usePosterCards = usePosterCards,
             isContextMenuOpen = homeOverlayOpen,
-            trailerIsPlaying = isTrailerPlaying,
-            onTrailerStop = { trailerSuppressed = true },
             isMobile = isMobile,
             heroItem = displayHeroItem,
             heroOverviewOverride = displayHeroOverview,
@@ -1692,11 +1668,7 @@ fun HomeScreen(
                         uiState.heroLogoUrl?.takeIf { uiState.heroItem.isSameHomeHero(item) }
                             ?: cardLogoUrls["${item.mediaType}_${item.id}"]
                     },
-                    billboardTrailerKey = billboardTrailerKey,
                     featuredItem = uiState.heroItem,
-                    cardTrailerKey = focusedHomeTrailerKey,
-                    cardTrailerDelayMs = uiState.trailerDelaySeconds * 1000L,
-                    trailerVolume = if (uiState.trailerSoundEnabled) 1f else 0f,
                     featuredOverview = displayHeroOverview,
                     channelPreviewPlayer = heroExoPlayer?.takeIf { isHeroIptv },
                     channelPreviewItem = displayHeroItem?.takeIf { isHeroIptv },
@@ -1713,7 +1685,6 @@ fun HomeScreen(
             },
             reserveTrailerSpace = reserveTrailerSpace,
             featuredTrailerDelayMs = uiState.trailerDelaySeconds * 1000L,
-            featuredTrailerVolume = if (uiState.trailerSoundEnabled) 1f else 0f,
             onOpenContextMenu = { item, isContinue ->
                 contextMenuItem = item
                 contextMenuIsContinueWatching = isContinue
@@ -2839,8 +2810,6 @@ internal fun HomeInputLayer(
     fastScrollThresholdMs: Long,
     usePosterCards: Boolean,
     isContextMenuOpen: Boolean,
-    trailerIsPlaying: Boolean = false,
-    onTrailerStop: () -> Unit = {},
     isMobile: Boolean = false,
     heroItem: MediaItem? = null,
     heroOverviewOverride: String? = null,
@@ -2875,7 +2844,6 @@ internal fun HomeInputLayer(
     featuredTrailerKey: String? = null,
     reserveTrailerSpace: Boolean = featuredTrailerKey != null,
     featuredTrailerDelayMs: Long = 0L,
-    featuredTrailerVolume: Float = 0f,
     netflix: NetflixHomeContent? = null,
     onBillboardOpen: (item: MediaItem, play: Boolean) -> Unit = { _, _ -> },
     onOpenContextMenu: (MediaItem, Boolean) -> Unit,
@@ -3009,12 +2977,6 @@ internal fun HomeInputLayer(
                     return@onPreviewKeyEvent true
                 }
                 return@onPreviewKeyEvent false
-            }
-            if (trailerIsPlaying && event.type == KeyEventType.KeyDown &&
-                (isArvioDpadNavigationKey(event.key) || event.key == Key.Enter || event.key == Key.DirectionCenter || event.key == Key.Back)
-            ) {
-                onTrailerStop()
-                return@onPreviewKeyEvent true
             }
             if (event.key == Key.Back) {
                 if (event.type == KeyEventType.KeyDown) {
@@ -3444,7 +3406,6 @@ internal fun HomeInputLayer(
             featuredTrailerKey = featuredTrailerKey,
             reserveTrailerSpace = reserveTrailerSpace,
             featuredTrailerDelayMs = featuredTrailerDelayMs,
-            featuredTrailerVolume = featuredTrailerVolume,
             netflix = netflix,
             // Channels expand like titles (their live preview plays in the card).
             isSpecialItem = { item ->
@@ -3523,7 +3484,6 @@ private fun HomeRowsLayer(
     featuredTrailerKey: String? = null,
     reserveTrailerSpace: Boolean = featuredTrailerKey != null,
     featuredTrailerDelayMs: Long = 0L,
-    featuredTrailerVolume: Float = 0f,
     netflix: NetflixHomeContent? = null,
     isSpecialItem: (MediaItem) -> Boolean = { false },
     onItemClick: (MediaItem) -> Unit,
@@ -3640,7 +3600,6 @@ private fun HomeRowsLayer(
             featuredTrailerKey = featuredTrailerKey,
             reserveTrailerSpace = reserveTrailerSpace,
             featuredTrailerDelayMs = featuredTrailerDelayMs,
-            featuredTrailerVolume = featuredTrailerVolume,
             onViewAllCategory = onViewAllCategory,
             onItemClick = onItemClick
         )
@@ -3981,7 +3940,6 @@ private fun TvHomeRowsLayer(
     featuredTrailerKey: String? = null,
     reserveTrailerSpace: Boolean = featuredTrailerKey != null,
     featuredTrailerDelayMs: Long = 0L,
-    featuredTrailerVolume: Float = 0f,
     onItemClick: (MediaItem) -> Unit
 ) {
     val currentRowIndex = focusState.currentRowIndex
@@ -4173,7 +4131,6 @@ private fun TvHomeRowsLayer(
                             isFastScrolling = rowIsFocused && isFastScrolling,
                             featuredTrailerKey = if (rowIsFocused) featuredTrailerKey else null,
                             featuredTrailerDelayMs = featuredTrailerDelayMs,
-                            featuredTrailerVolume = featuredTrailerVolume,
                             onItemClick = onItemClick,
                             onItemFocused = onRowItemFocused
                         )
@@ -4405,7 +4362,6 @@ internal fun ContentRow(
     isFastScrolling: Boolean,
     featuredTrailerKey: String? = null,
     featuredTrailerDelayMs: Long = 0L,
-    featuredTrailerVolume: Float = 0f,
     onItemClick: (MediaItem) -> Unit,
     onItemFocused: (MediaItem, Int) -> Unit
 ) {
@@ -4458,7 +4414,6 @@ internal fun ContentRow(
     val previewFocusedAtMs = remember(category.id, previewItem?.let { homeRowItemKey(it) }, isCurrentRow, focusedItemIndex) {
         SystemClock.elapsedRealtime()
     }
-    val autoplayNotBeforeMs = previewFocusedAtMs + featuredTrailerDelayMs.coerceAtLeast(500L)
     val previewToken = "${category.id}:${previewItem?.mediaType}:${previewItem?.id}:$featuredTrailerKey"
     var featuredExpandedToken by remember { mutableStateOf<String?>(null) }
     val featuredExpanded = hasFeaturedCard && isCurrentRow &&
@@ -4691,10 +4646,6 @@ internal fun ContentRow(
                                     (157.5f + 45f * progress).dp
                                 } else (expandedWidth * (9f / 16f)).coerceAtMost(202.5.dp),
                                 artworkWidth = 360.dp,
-                                trailerKey = featuredTrailerKey,
-                                trailerDelayMs = 0L,
-                                trailerVolume = featuredTrailerVolume,
-                                autoplayNotBeforeMs = autoplayNotBeforeMs,
                                 onClick = onCardClick,
                             )
 
@@ -4752,10 +4703,6 @@ internal fun ContentRow(
                                     (157.5f + 45f * progress).dp
                                 } else (animatedCardWidth * (9f / 16f)).coerceAtMost(202.5.dp),
                             artworkWidth = 360.dp,
-                            trailerKey = featuredTrailerKey,
-                            trailerDelayMs = 0L,
-                            trailerVolume = featuredTrailerVolume,
-                            autoplayNotBeforeMs = autoplayNotBeforeMs,
                             onClick = onCardClick,
                         )
                     } else {

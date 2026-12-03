@@ -132,6 +132,7 @@ internal fun TrailerPlayerSurface(
     youtubeKey: String,
     modifier: Modifier = Modifier,
     showControls: Boolean = true,
+    startSeconds: Float = 0f,
     visible: Boolean = true,
     onViewReady: (YouTubePlayerView) -> Unit = {},
     onReady: (YouTubePlayer) -> Boolean = { true },
@@ -148,6 +149,7 @@ internal fun TrailerPlayerSurface(
     val onErrorCb by rememberUpdatedState(onError)
     val onReleasedCb by rememberUpdatedState(onReleased)
     val currentKey by rememberUpdatedState(youtubeKey)
+    val currentStartSeconds by rememberUpdatedState(startSeconds)
     // Issue 3: persistent-instance primitive. The WebView is created once by the
     // factory below; video switches while it is alive go through cueVideo() in
     // `update` instead of tearing the renderer down and cold-starting a new one.
@@ -198,9 +200,9 @@ internal fun TrailerPlayerSurface(
                             val autoplay = onReadyCb(youTubePlayer)
                             autoplayOnReady = autoplay
                             if (autoplay) {
-                                youTubePlayer.loadVideo(currentKey, 0f)
+                                youTubePlayer.loadVideo(currentKey, currentStartSeconds)
                             } else {
-                                youTubePlayer.cueVideo(currentKey, 0f)
+                                youTubePlayer.cueVideo(currentKey, currentStartSeconds)
                             }
                         }
 
@@ -253,9 +255,9 @@ internal fun TrailerPlayerSurface(
                 loadedKey = youtubeKey
                 runCatching {
                     if (autoplayOnReady == true) {
-                        boundPlayer?.loadVideo(youtubeKey, 0f)
+                        boundPlayer?.loadVideo(youtubeKey, startSeconds)
                     } else {
-                        boundPlayer?.cueVideo(youtubeKey, 0f)
+                        boundPlayer?.cueVideo(youtubeKey, startSeconds)
                     }
                 }
             }
@@ -354,6 +356,7 @@ private fun TrailerEmbedFallback(onOpenExternally: () -> Unit, onClose: (() -> U
 fun YouTubeTrailerModal(
     youtubeKey: String,
     soundEnabled: Boolean = true,
+    startPositionMs: Long = 0L,
     onPlaybackStateChanged: (PlayerConstants.PlayerState) -> Unit = {},
     onClose: () -> Unit
 ) {
@@ -475,6 +478,7 @@ fun YouTubeTrailerModal(
             if (!playbackError) {
                 TrailerPlayerSurface(
                     youtubeKey = youtubeKey,
+                    startSeconds = startPositionMs.coerceAtLeast(0L) / 1000f,
                     modifier = Modifier.fillMaxSize().focusRequester(embeddedFocusRequester),
                     onViewReady = { nativePlayerView = it },
                     onReady = { player ->

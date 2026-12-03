@@ -114,7 +114,7 @@ class HomeReturnToStartDeviceTest {
                     onNavigateToSearch = {}, onNavigateToWatchlist = {}, onNavigateToTv = { _, _ -> },
                     onNavigateToSettings = {}, onSwitchProfile = {}, onExitApp = { exits++ },
                     onOpenContextMenu = { _, _ -> },
-                    netflix = if (netflix) NetflixHomeContent(MediaItem(99, "Featured"), null, null, null, null, 0, 0f) else null
+                    netflix = if (netflix) NetflixHomeContent(MediaItem(99, "Featured"), null, null) else null
                 )
             }
         }

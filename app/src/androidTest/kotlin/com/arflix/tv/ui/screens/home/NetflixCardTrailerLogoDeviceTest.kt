@@ -1,14 +1,11 @@
 package com.arflix.tv.ui.screens.home
 
-import android.view.View
-import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
-import androidx.media3.ui.PlayerView
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import com.arflix.tv.data.model.Category
@@ -24,19 +21,18 @@ import java.io.File
 class NetflixCardTrailerLogoDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun realTrailerKeepsTheClearlogoCompactAndStable() {
+    @Test fun expandedCardKeepsTheClearlogoCompact() {
         val args = InstrumentationRegistry.getArguments()
-        assumeTrue("Live network playback is opt-in", args.getString("liveTrailer") == "true")
-        val logo = requireNotNull(args.getString("trailerLogo"))
-        val video = args.getString("trailerVideo") ?: "zSWdZVtXT7E"
+        val logo = args.getString("trailerLogo")
+        assumeTrue("A test logo URL is required", !logo.isNullOrBlank())
         val item = MediaItem(157336, "Interstellar", overview = "A team of explorers travel beyond this galaxy.")
         val focus = HomeFocusState(0, 0).apply { userHasNavigated = true }
         compose.setContent {
             CompositionLocalProvider(LocalDeviceType provides DeviceType.TV) {
                 NetflixTvHomeRowsLayer(
                     listOf(Category("logo_test", "Movies", listOf(item, MediaItem(2, "Next title")))),
-                    mapOf("MOVIE_157336" to logo), focus, 24.dp, emptyMap(), true, {}, {},
-                    NetflixHomeContent(null, null, null, item, video, 4_000, 0f), { false }, {}
+                    mapOf("MOVIE_157336" to requireNotNull(logo)), focus, 24.dp, emptyMap(), true, {}, {},
+                    NetflixHomeContent(null, null, item), { false }, {}
                 )
             }
         }
@@ -55,33 +51,7 @@ class NetflixCardTrailerLogoDeviceTest {
         val density = compose.density
         assertTrue(before.width <= with(density) { 160.dp.toPx() } + 1)
         assertTrue(before.height <= with(density) { 56.dp.toPx() } + 1)
-        capture("card-clearlogo-before-trailer.png")
-        compose.waitUntil(60_000) {
-            compose.mainClock.advanceTimeByFrame()
-            var playing = false
-            compose.runOnIdle {
-                player(compose.activity.window.decorView)?.let { view ->
-                    playing = view.player?.let { it.isPlaying && it.videoSize.height > 0 } == true
-                }
-            }
-            playing
-        }
-        compose.mainClock.advanceTimeBy(800)
-        Thread.sleep(700)
-        compose.runOnIdle {
-            val view = player(compose.activity.window.decorView)!!
-            assertFalse("Trailer controls must remain hidden", view.useController)
-            assertEquals(0f, view.player!!.volume, 0f)
-            val texture = view.videoSurfaceView as android.view.TextureView
-            val bitmap = texture.getBitmap(32, 18)!!
-            try {
-                val pixels = IntArray(bitmap.width * bitmap.height)
-                bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-                assertTrue("The playing trailer must render real video pixels", pixels.toSet().size > 4)
-            } finally { bitmap.recycle() }
-        }
-        assertEquals("Playback must not resize or move the clearlogo", before, node.fetchSemanticsNode().boundsInRoot)
-        capture("card-clearlogo-during-trailer.png")
+        capture("expanded-card-clearlogo.png")
     }
 
     private fun capture(name: String) {
@@ -89,9 +59,4 @@ class NetflixCardTrailerLogoDeviceTest {
             .takeScreenshot(File(compose.activity.getExternalFilesDir(null), name))
     }
 
-    private fun player(view: View): PlayerView? {
-        if (view is PlayerView) return view
-        if (view is ViewGroup) for (i in 0 until view.childCount) player(view.getChildAt(i))?.let { return it }
-        return null
-    }
 }

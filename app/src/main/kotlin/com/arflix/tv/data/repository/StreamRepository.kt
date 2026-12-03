@@ -346,7 +346,6 @@ class StreamRepository @Inject constructor(
     private val homeServerRepository: HomeServerRepository,
     private val invalidationBus: CloudSyncInvalidationBus,
     private val streamIntegrationRepository: StreamIntegrationRepository,
-    private val youTubeExtractor: InAppYouTubeExtractor = InAppYouTubeExtractor(),
     private val partnerDelivery: dagger.Lazy<PartnerDeliveryRepository>? = null
 ) {
     private val gson = Gson()
@@ -4205,11 +4204,7 @@ class StreamRepository @Inject constructor(
 
     suspend fun resolveStreamForPlayback(stream: StreamSource): StreamSource? = withContext(Dispatchers.IO) {
         cachedResolvedStream(stream)?.let { return@withContext it }
-        if (YouTubeCollection.isStreamMarker(stream.url)) {
-            return@withContext resolveYouTubeStream(stream)?.also { resolved ->
-                resolvedStreamCache[resolvedStreamCacheKey(stream)] = CachedResolvedStream(resolved, System.currentTimeMillis())
-            }
-        }
+        if (YouTubeCollection.isStreamMarker(stream.url)) return@withContext null
         try {
             withTimeout(STREAM_RESOLUTION_TIMEOUT_MS) {
                 resolveStreamInternal(stream)?.also { resolved ->
@@ -4236,17 +4231,6 @@ class StreamRepository @Inject constructor(
             )
             null
         }
-    }
-
-    /**
-     * Exchanges a YouTube collection source for playable tracks, retaining separate audio
-     * when the extractor selects it. Has its own budget: YouTube extraction
-     * routinely takes longer than [STREAM_RESOLUTION_TIMEOUT_MS].
-     */
-    private suspend fun resolveYouTubeStream(stream: StreamSource): StreamSource? {
-        val videoId = YouTubeCollection.videoIdFromStreamMarker(stream.url.orEmpty()) ?: return null
-        val source = youTubeExtractor.extractPlaybackSource(YouTubeCollection.watchUrl(videoId)) ?: return null
-        return YouTubeCollection.resolve(stream, source)
     }
 
     suspend fun prewarmStreamForPlayback(

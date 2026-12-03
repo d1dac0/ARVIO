@@ -134,7 +134,7 @@ class IptvSourceBrowsingConnectionTest {
     private fun streamRepository(iptvRepository: IptvRepository) = StreamRepository(
         RuntimeEnvironment.getApplication(), mockk(relaxed = true), OkHttpClient(), mockk(relaxed = true),
         mockk(relaxed = true), iptvRepository, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-        mockk(relaxed = true), mockk(relaxed = true)
+        mockk(relaxed = true)
     )
 
     private suspend fun choose(limit: IptvConnectionLimit, sourceId: String = "list_a") {

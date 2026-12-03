@@ -4843,7 +4843,7 @@ class HomeViewModel @Inject constructor(
                             "force_fresh" to forceFresh.toString()
                         )
                     )
-                    throw error
+                    null
                 }
             } else {
                 try {
@@ -4858,16 +4858,22 @@ class HomeViewModel @Inject constructor(
                             "cw_phase" to "remote_cached_miss"
                         )
                     )
-                    throw error
+                    null
                 }
             }
             val historyItems = loadContinueWatchingFromHistoryStable()
             val localItems = loadSavedContinueWatchingSnapshot()
-            mergeTraktAndRecentLocalContinueWatching(
-                traktItems = remoteItems,
-                localItems = localItems,
-                historyItems = historyItems
-            )
+            if (remoteItems == null) {
+                // A broken or expired tracker connection must not hide progress
+                // saved by this device or by the shared watch-history service.
+                ContinueWatchingMerge.merge(historyItems.ifEmpty { localItems }, localItems, historyItems)
+            } else {
+                mergeTraktAndRecentLocalContinueWatching(
+                    traktItems = remoteItems,
+                    localItems = localItems,
+                    historyItems = historyItems
+                )
+            }
         } else {
             val historyItems = loadContinueWatchingFromHistoryStable()
             val localItems = loadSavedContinueWatchingSnapshot()

@@ -41,8 +41,9 @@ class SimklAuthManager @Inject constructor(
     }
 
     suspend fun isConnected(): Boolean {
-        val token = getAccessToken()
-        return !token.isNullOrBlank()
+        // Connection status is a local settings read. Fetching a token here could
+        // perform a network refresh and let an expired SIMKL grant break Settings.
+        return syncProviderStore.hasSimklConnection()
     }
 
     suspend fun startPinAuth(): SimklPinResponse {

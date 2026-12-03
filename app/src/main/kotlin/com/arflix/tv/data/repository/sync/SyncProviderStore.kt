@@ -398,6 +398,15 @@ class SyncProviderStore @Inject constructor(
         return token
     }
 
+    /** Checks saved credentials without refreshing them (safe for settings/UI status reads). */
+    suspend fun hasSimklConnection(): Boolean {
+        if (simklV2?.isConnected() == true) return true
+        val prefs = context.traktDataStore.data.first()
+        return !SecureStorage.decrypt(prefs[simklAccessTokenKey()], SIMKL_TOKEN_ALIAS)
+            ?.trim()
+            .isNullOrEmpty()
+    }
+
     suspend fun setSimklAccessToken(token: String?) {
         setSimklAccessToken(token, profileManager.getProfileIdSync())
     }

@@ -1,7 +1,8 @@
 import { addonServesOwnMeta, findAddonServingOwnMeta, getNativeDetails, getNativeSeasonEpisodes, isAddonNative, registerNativeItem } from "./addonNative";
 import { isYouTubeItem, youTubeCatalogItems, youTubeDetails } from "./youtubeCollection";
 import { config } from "./config";
-import { apiProxiedUrl, jsonRequest, proxiedUrl } from "./http";
+import { apiProxiedUrl, jsonRequest, proxiedUrl, textRequest } from "./http";
+import { createSceneSourceLoader } from "./sceneSource";
 import { fetchAniZipMappingByTmdbId } from "./metadata/anizip";
 import { MetadataDispatcher } from "./metadata/dispatcher";
 import type { MetadataLookupIds, MetadataMediaType, MetadataProviderId, ProviderPriorityConfig } from "./metadata/types";
@@ -271,6 +272,13 @@ export async function loadCatalog(
   return { ...row, items: row.items.slice(0, limit), hasMore: Boolean(row.hasMore) || row.items.length > limit };
 }
 
+const sceneSourceRefs = createSceneSourceLoader(
+  () => textRequest(proxiedUrl("https://www.scnsrc.me/feed/"), { signal: AbortSignal.timeout(8_000) }),
+  async ({ type, title, year }) => (await tmdb<TmdbList>(`search/${type}`, {
+    query: title, language: "en-US", [type === "tv" ? "first_air_date_year" : "year"]: year
+  })).results
+);
+
 async function loadCatalogUnlimited(
   catalog: CatalogConfig,
   language: string,
@@ -288,6 +296,16 @@ async function loadCatalogUnlimited(
       sourceUrl: catalog.sourceUrl,
       layout: catalog.layout ?? "landscape"
     };
+  }
+
+  if (catalog.sourceType === "preinstalled" &&
+    (catalog.sourceRef === "scnsrc_movies" || catalog.sourceRef === "scnsrc_tv")) {
+    const refs = await sceneSourceRefs(catalog.sourceRef === "scnsrc_movies" ? "movie" : "tv");
+    const items = await hydrateRefs(refs, language, limit);
+    return items.length ? {
+      id: catalog.id, title: catalog.name, items, sourceLabel: "SceneSource",
+      layout: catalog.layout ?? "landscape", hasMore: Boolean(limit && refs.length > limit)
+    } : null;
   }
 
   if (catalog.sourceType === "tmdb" && !catalog.endpoint) {

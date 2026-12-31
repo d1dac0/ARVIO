@@ -931,6 +931,8 @@
     <string name="home_sports">Deportes</string>
     <string name="home_popular_live_sports">Deportes en Vivo Populares</string>
     <string name="home_just_added">Recién Añadidos</string>
+    <string name="home_scnsrc_movies">Películas de SceneSource</string>
+    <string name="home_scnsrc_tv">Series de SceneSource</string>
     <string name="home_top_movies_week">Mejores Películas Esta Semana</string>
     <string name="home_new_kdramas">Novedades en K-Dramas</string>
     <string name="home_please_check_connection">Por favor, comprueba tu conexión</string>

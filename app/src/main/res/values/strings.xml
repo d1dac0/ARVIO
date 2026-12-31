@@ -1087,6 +1087,8 @@
     <string name="home_sports">Sports</string>
     <string name="home_popular_live_sports">Popular Live Sports</string>
     <string name="home_just_added">Just Added</string>
+    <string name="home_scnsrc_movies">SceneSource Movies</string>
+    <string name="home_scnsrc_tv">SceneSource TV Shows</string>
     <string name="home_top_movies_week">Top Movies This Week</string>
     <string name="home_new_kdramas">New in K-Dramas</string>
     <string name="home_please_check_connection">Please check your connection</string>

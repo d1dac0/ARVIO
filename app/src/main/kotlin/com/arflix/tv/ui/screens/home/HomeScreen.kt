@@ -424,6 +424,8 @@ internal fun localizedCategoryTitle(category: Category): String = when (category
     "sports"                   -> stringResource(R.string.home_sports)
     "popular_live_tv"          -> stringResource(R.string.home_popular_live_sports)
     "just_added"               -> stringResource(R.string.home_just_added)
+    "scnsrc_movies"            -> stringResource(R.string.home_scnsrc_movies)
+    "scnsrc_tv"                -> stringResource(R.string.home_scnsrc_tv)
     "top_movies_week"          -> stringResource(R.string.home_top_movies_week)
     "new_kdramas"              -> stringResource(R.string.home_new_kdramas)
     "coming_soon"              -> stringResource(R.string.settings_coming_soon)

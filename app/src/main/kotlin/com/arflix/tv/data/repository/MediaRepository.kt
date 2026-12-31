@@ -161,6 +161,7 @@ class MediaRepository @Inject constructor(
     )
 
     private val apiKey = Constants.TMDB_API_KEY
+    private val sceneSource = SceneSource(okHttpClient, tmdbApi, apiKey)
     private val gson = Gson()
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     // Lazy so constructing the repository (tests do, with mocks) doesn't touch disk.
@@ -882,6 +883,8 @@ class MediaRepository @Inject constructor(
                 CatalogConfig("top10_movies_today", "Top 10 Movies Today", CatalogSourceType.MDBLIST, isPreinstalled = true, sourceUrl = "https://mdblist.com/lists/snoak/top-10-movies-of-the-day", sourceRef = "mdblist:https://mdblist.com/lists/snoak/top-10-movies-of-the-day"),
                 CatalogConfig("top10_shows_today", "Top 10 Shows Today", CatalogSourceType.MDBLIST, isPreinstalled = true, sourceUrl = "https://mdblist.com/lists/snoak/top-10-shows-of-the-day", sourceRef = "mdblist:https://mdblist.com/lists/snoak/top-10-shows-of-the-day"),
                 CatalogConfig("just_added", "Just Added", CatalogSourceType.MDBLIST, isPreinstalled = true, sourceUrl = "https://mdblist.com/lists/snoak/latest-movies-digital-release", sourceRef = "mdblist:https://mdblist.com/lists/snoak/latest-movies-digital-release"),
+                CatalogConfig(SceneSource.MOVIES, "SceneSource Movies", CatalogSourceType.PREINSTALLED, isPreinstalled = true, sourceUrl = SceneSource.FEED_URL, sourceRef = SceneSource.MOVIES),
+                CatalogConfig(SceneSource.TV, "SceneSource TV Shows", CatalogSourceType.PREINSTALLED, isPreinstalled = true, sourceUrl = SceneSource.FEED_URL, sourceRef = SceneSource.TV),
                 CatalogConfig("top_movies_week", "Top Movies This Week", CatalogSourceType.MDBLIST, isPreinstalled = true, sourceUrl = "https://mdblist.com/lists/linaspurinis/top-watched-movies-of-the-week", sourceRef = "mdblist:https://mdblist.com/lists/linaspurinis/top-watched-movies-of-the-week"),
                 CatalogConfig("new_kdramas", "New in K-Dramas", CatalogSourceType.MDBLIST, isPreinstalled = true, sourceUrl = "https://mdblist.com/lists/snoak/latest-kdrama-shows", sourceRef = "mdblist:https://mdblist.com/lists/snoak/latest-kdrama-shows"),
                 CatalogConfig("coming_soon", "Coming Soon", CatalogSourceType.MDBLIST, isPreinstalled = true, sourceUrl = "https://mdblist.com/lists/snoak/upcoming-movies", sourceRef = "mdblist:https://mdblist.com/lists/snoak/upcoming-movies")
@@ -1085,8 +1088,7 @@ class MediaRepository @Inject constructor(
 
     suspend fun loadCustomCatalog(catalog: CatalogConfig, maxItems: Int = 40): Category? = coroutineScope {
         if (maxItems <= 0) return@coroutineScope null
-        if (catalog.sourceType == CatalogSourceType.PREINSTALLED && catalog.kind == CatalogKind.STANDARD &&
-            PartnerCatalogs.isManaged(catalog.id)) {
+        if (catalog.kind == CatalogKind.STANDARD && catalog.isManagedTrendingCatalog()) {
             val page = loadManagedBuiltInPage(catalog, 0, maxItems)
             return@coroutineScope page.items.takeIf { it.isNotEmpty() }?.let { Category(catalog.id, catalog.title, it) }
         }
@@ -1114,7 +1116,7 @@ class MediaRepository @Inject constructor(
             CatalogSourceType.SIMKL -> loadSimklCatalogRefs(catalog, effectiveMaxItems)
             CatalogSourceType.TMDB -> loadTmdbCatalogRefs(catalog.sourceUrl, catalog.sourceRef)
             CatalogSourceType.ADDON -> loadAddonCatalogRefsPage(catalog, offset = 0, limit = effectiveMaxItems).refs
-            CatalogSourceType.PREINSTALLED -> emptyList()
+            CatalogSourceType.PREINSTALLED -> sceneSource.refs(catalog.sourceRef)
             CatalogSourceType.HOME_SERVER -> emptyList()
             CatalogSourceType.YOUTUBE -> emptyList()
         }
@@ -1146,7 +1148,7 @@ class MediaRepository @Inject constructor(
             return@coroutineScope loadCollectionCatalogPage(catalog, offset, limit)
         }
         if (limit <= 0 || offset < 0) return@coroutineScope CategoryPageResult(emptyList(), hasMore = false)
-        if (catalog.sourceType == CatalogSourceType.PREINSTALLED && PartnerCatalogs.isManaged(catalog.id)) {
+        if (catalog.isManagedTrendingCatalog()) {
             return@coroutineScope loadManagedBuiltInPage(catalog, offset, limit)
         }
         val rankedCatalogLimit = if (catalog.isTop10Catalog()) 10 else Int.MAX_VALUE
@@ -1182,7 +1184,7 @@ class MediaRepository @Inject constructor(
                 CatalogSourceType.SIMKL -> loadSimklCatalogRefs(catalog, offset + effectiveLimit + 1)
                 CatalogSourceType.TMDB -> loadTmdbCatalogRefs(catalog.sourceUrl, catalog.sourceRef)
                 CatalogSourceType.ADDON -> emptyList()
-                CatalogSourceType.PREINSTALLED -> emptyList()
+                CatalogSourceType.PREINSTALLED -> sceneSource.refs(catalog.sourceRef)
                 CatalogSourceType.HOME_SERVER -> emptyList()
                 CatalogSourceType.YOUTUBE -> emptyList()
             }.distinct()
@@ -1216,11 +1218,12 @@ class MediaRepository @Inject constructor(
         )
     }
 
+    private fun CatalogConfig.isManagedTrendingCatalog() =
+        sourceType == CatalogSourceType.PREINSTALLED && PartnerCatalogs.isManaged(id) &&
+            sourceRef in setOf("trending_movies", "trending_tv", "trending_anime")
+
     private suspend fun loadManagedBuiltInPage(catalog: CatalogConfig, offset: Int, limit: Int): CategoryPageResult {
         val source = catalog.sourceRef ?: return CategoryPageResult(emptyList(), false)
-        if (source !in setOf("trending_movies", "trending_tv", "trending_anime") || offset < 0 || limit <= 0) {
-            return CategoryPageResult(emptyList(), false)
-        }
         val items = mutableListOf<MediaItem>()
         var position = offset
         var more = true

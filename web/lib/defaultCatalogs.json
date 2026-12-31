@@ -1725,6 +1725,38 @@
     "mediaType": "movie"
   },
   {
+    "id": "scnsrc_movies",
+    "title": "SceneSource Movies",
+    "sourceType": "preinstalled",
+    "sourceUrl": "https://www.scnsrc.me/feed/",
+    "sourceRef": "scnsrc_movies",
+    "isPreinstalled": true,
+    "kind": "STANDARD",
+    "collectionTileShape": "LANDSCAPE",
+    "collectionHideTitle": false,
+    "collectionSources": [],
+    "requiredAddonUrls": [],
+    "name": "SceneSource Movies",
+    "enabled": true,
+    "mediaType": "movie"
+  },
+  {
+    "id": "scnsrc_tv",
+    "title": "SceneSource TV Shows",
+    "sourceType": "preinstalled",
+    "sourceUrl": "https://www.scnsrc.me/feed/",
+    "sourceRef": "scnsrc_tv",
+    "isPreinstalled": true,
+    "kind": "STANDARD",
+    "collectionTileShape": "LANDSCAPE",
+    "collectionHideTitle": false,
+    "collectionSources": [],
+    "requiredAddonUrls": [],
+    "name": "SceneSource TV Shows",
+    "enabled": true,
+    "mediaType": "tv"
+  },
+  {
     "id": "top_movies_week",
     "title": "Top Movies This Week",
     "sourceType": "mdblist",

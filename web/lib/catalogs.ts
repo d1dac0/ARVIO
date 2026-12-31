@@ -82,6 +82,18 @@ function migrateLegacyWebDefaults(catalogs: CatalogConfig[], hidden: Set<string>
   return [...before, ...migrated.map(normalizedCatalog), ...after];
 }
 
+// Add the new rows only to the previous complete default layout. A partial or
+// reordered list may be intentional, including one synced from Android.
+function addSceneSourceDefaults(catalogs: CatalogConfig[], hidden: Set<string>) {
+  const index = defaultCatalogs.findIndex(catalog => catalog.id === "scnsrc_movies");
+  if (catalogs.length !== defaultCatalogs.length - 2 ||
+    !catalogs.every((catalog, i) => catalog.isPreinstalled &&
+      catalog.id === defaultCatalogs[i < index ? i : i + 2].id) ||
+    catalogs.every(catalog => !catalog.enabled || hidden.has(catalog.id))) return catalogs;
+  return [...catalogs.slice(0, index), ...defaultCatalogs.slice(index, index + 2).map(normalizedCatalog),
+    ...catalogs.slice(index)];
+}
+
 function isValidCatalog(catalog: CatalogConfig | null | undefined): catalog is CatalogConfig {
   if (!catalog || typeof catalog !== "object") return false;
   if (!String(catalog.id ?? "").trim()) return false;
@@ -145,7 +157,7 @@ export function mergeCatalogs(saved: CatalogConfig[] | undefined, hiddenIds: str
     ))
     .filter((catalog) => !isLegacyServiceCatalog(catalog));
   const hidden = new Set(hiddenIds);
-  const catalogs = migrateLegacyWebDefaults(cleaned, hidden);
+  const catalogs = addSceneSourceDefaults(migrateLegacyWebDefaults(cleaned, hidden), hidden);
   const defaultsDisabled = hidden.has(DEFAULT_COLLECTIONS_DISABLED) ||
     ["collection_rail_service", "collection_rail_genre", "collection_rail_franchise"].every(id => hidden.has(id)) &&
     defaultCatalogs.filter(catalog => catalog.kind === "COLLECTION" && catalog.collectionGroup === "SERVICE")
